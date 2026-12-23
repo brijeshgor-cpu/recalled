@@ -1,11 +1,11 @@
-import { type Item, makeItem } from './model.js';
-import { today } from './dates.js';
+import { makeItem } from '../docs/js/model.js';
+import { today } from '../docs/js/dates.js';
 
-/** Made-up entries so the app can be explored. They are marked, kept out of backups, and cleared in one tap. */
-export function examples(): Item[] {
-  const ago = (n: number): string => { const d = new Date(); d.setDate(d.getDate() - n); return today(d); };
+/** A made-up library for the browser checks. Never part of the app. */
+export function sample() {
+  const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return today(d); };
   let t = Date.now();
-  const x = (v: Partial<Record<keyof Item, unknown>>): Item => makeItem({ ...v, example: true, created: (t -= 6e4), updated: t });
+  const x = (v) => makeItem({ ...v, created: (t -= 6e4), updated: t });
   return [
     x({ kind: 'tv', title: 'Slow Horses', status: 'now', rating: 9, season: 3, episode: 4, episodes: 6, by: 'Gary Oldman, Jack Lowden', where: 'Apple TV+', from: 'Tom', recommend: true, tags: ['British', 'spies'], note: 'Slow first few episodes but gets much better.', finishes: [{ date: '2025-11', season: 1, rating: 8.5 }, { date: ago(60), season: 2, rating: 9 }] }),
     x({ kind: 'book', title: 'Project Hail Mary', status: 'now', by: 'Andy Weir', page: 214, pages: 476, where: 'Kindle', from: 'Priya', tags: ['space'], note: 'Funnier than I expected.' }),

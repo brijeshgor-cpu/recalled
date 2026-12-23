@@ -57,11 +57,10 @@ const inBrowserTab = () => navigator.standalone === false;
 export function home() {
     if (!S.items.length) {
         return html `<header class="top"><h1 class="brand">Recalled</h1><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></header>
-      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html `<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<button class="main wide" data-do="add">Add it</button><a class="text" href="#many">Add several at once</a><button class="text" data-do="examples">Look around with examples</button></div>`;
+      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html `<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<button class="main wide" data-do="add">Add it</button><a class="text" href="#many">Add several at once</a></div>`;
     }
     const now = S.items.filter((i) => i.status === 'now' && (!S.kind || i.kind === S.kind));
     return html `<header class="top"><h1 class="brand">Recalled</h1><div><button class="ico" data-do="search" aria-label="${S.searching ? 'Close search' : 'Search'}" aria-expanded="${S.searching}">${icon(S.searching ? 'close' : 'search')}</button><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></div></header>
-    ${S.items.some((i) => i.example) && html `<p class="notice"><span>These are examples.</span><button data-do="clear-examples">Clear them and start mine</button></p>`}
     ${S.searching && html `<label class="search">${icon('search')}<input type="search" id="q" value="${S.query}" placeholder="Titles, people, notes" aria-label="Search your library" autocomplete="off" enterkeyhint="search"></label>`}
     ${kindTabs('kind', S.kind)}
     ${S.searching && tabs('chip', 'Filter', [['best', 'Rated 8 and up'], ['recommended', 'Recommended'], ['hold', 'On hold'], ['dropped', 'Gave up']], S.chip)}

@@ -7,6 +7,7 @@
 - Search works in every script, not just Latin letters.
 - iPhone and iPad users are told to install before adding anything.
 - New app icon.
+- The example titles are gone, and any left on a device are cleared when the app opens.
 - Pressing Enter in a detail while adding a book or TV show no longer turns it into a film.
 - Fixed `package.json`, which stopped `npm` commands from running.
 

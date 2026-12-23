@@ -5,7 +5,6 @@ import { today } from './dates.js';
 import { readBackup, toBackup, toCsv } from './backup.js';
 import { shareImage, shareText } from './share.js';
 import { yearOf } from './insights.js';
-import { examples } from './examples.js';
 import { esc, fill, html, icon } from './ui.js';
 import { emptyDraft, find, named, S } from './state.js';
 import { home, results } from './views/home.js';
@@ -280,8 +279,6 @@ const actions = {
     } },
     month: (v) => { S.month = +v; draw(); },
     theme: (v) => { store.setting('theme', v); theme(); draw(); },
-    examples: () => { S.items = examples(); void safely(store.put(S.items)); draw(); },
-    'clear-examples': () => { drop(S.items.filter((i) => i.example).map((i) => i.id)); store.setting('tour', 'done'); draw(); window.scrollTo(0, 0); },
     'many-kind': (v) => { S.manyKind = v; S.message = ''; draw(); },
     'save-many': () => {
         const { fresh, known } = L.parseLines(S.many, S.manyKind, S.items), list = [...new Set(known)];
@@ -304,7 +301,7 @@ const actions = {
     csv: () => void save(toCsv(S.items), `recalled-${today()}.csv`, 'text/csv'),
     restore: () => { const a = S.restore.add; S.items.push(...a); void safely(store.put(a)); S.restore = null; S.message = `${a.length} added.`; draw(); },
     'restore-cancel': () => { S.restore = null; draw(); },
-    'delete-all': () => { S.items = []; S.chosen = []; S.confirm = ''; store.setting('backup', ''); store.setting('tour', 'done'); void safely(store.clear()); go('home'); toast('Everything deleted'); },
+    'delete-all': () => { S.items = []; S.chosen = []; S.confirm = ''; store.setting('backup', ''); void safely(store.clear()); go('home'); toast('Everything deleted'); },
     'save-new': () => saveNew(),
     'd-kind': (v) => { S.draft.kind = v; S.draft.match = S.draft.year = ''; drawSheet(); },
     'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new')
@@ -445,10 +442,10 @@ else if (t === 'system')
 $('#nav').innerHTML = String(html `<a href="#home" aria-label="Home">${icon('home')}</a><a href="#wishlist" aria-label="Wishlist">${icon('wish')}</a><button data-do="add" aria-label="Add a title">${icon('plus')}</button><a href="#recommend" aria-label="Recommend">${icon('send')}</a><a href="#year" aria-label="Your year">${icon('year')}</a>`);
 theme();
 S.items = (await store.load()).sort((a, b) => b.created - a.created);
-if (preview && !S.items.length && store.setting('tour') !== 'done') {
-    S.items = examples();
-    void safely(store.put(S.items));
-}
+// Versions before 0.2.1 could fill the app with made-up titles. Clear any that are left.
+const madeUp = S.items.filter((i) => i.example).map((i) => i.id);
+if (madeUp.length)
+    drop(madeUp);
 draw();
 try {
     const d = JSON.parse(sessionStorage.getItem('recalled-draft') ?? 'null');
