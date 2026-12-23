@@ -5,4 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "recalled-sync"
-database_id = "SET-THIS"
+database_id = "33aab6e0-89b2-4c2f-92b5-1663e2fdeede"
