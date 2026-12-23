@@ -331,8 +331,8 @@ const actions: Record<string, Act> = {
   'passkey-new': () => void setSync(async () => {
     if (!navigator.onLine) return 'No connection. Try again when you’re online.';
     const code = await newCode(); if (!await savePasskey(code)) return 'Sync wasn’t set up. Try again, or use a code instead.';
-    try { await call({ url: SYNC_URL }, await keysFrom(code), 'create'); } catch (e) { if (e instanceof SyncError && e.why === 'full') throw e; return 'Nearly there, but the connection dropped. Tap Link this device to finish.'; }
-    useLink(code, true); return 'Sync is on. On your other device, open Settings and tap Link this device.';
+    try { await call({ url: SYNC_URL }, await keysFrom(code), 'create'); } catch (e) { if (e instanceof SyncError && e.why === 'full') throw e; return 'Nearly there, but the connection dropped. Tap the Link button to finish.'; }
+    useLink(code, true); return 'Sync is on. On your other device, open Settings and tap the Link button under Sync.';
   }),
   'passkey-link': () => void setSync(async () => {
     const code = await readPasskey(); if (!code) return 'This device wasn’t linked. If you’ve only just set up the other one, wait a minute and try again.';
@@ -340,7 +340,7 @@ const actions: Record<string, Act> = {
   }),
   'passkey-add': () => void setSync(async () => {
     const link = S.link!; if (!await savePasskey(link.code)) return 'That didn’t work. Your code still does.';
-    if (S.link === link) { link.passkey = 1; saveLink(link); } return 'Done. On your other device, open Settings and tap Link this device.';
+    if (S.link === link) { link.passkey = 1; saveLink(link); } return 'Done. On your other device, open Settings and tap the Link button under Sync.';
   }),
   'by-code': () => { S.sync.byCode = true; S.sync.note = ''; draw(); },
   'sync-now': () => void runSync(),

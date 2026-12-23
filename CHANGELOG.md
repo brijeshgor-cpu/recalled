@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2, 23 December 2026
+- The sync buttons in Settings now say Face ID.
+
 ## 0.6.1, 23 December 2026
 - Watched on (Format for books) is now on the main add screen, for recommendations too.
 

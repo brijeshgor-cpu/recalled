@@ -543,10 +543,10 @@ const actions = {
         catch (e) {
             if (e instanceof SyncError && e.why === 'full')
                 throw e;
-            return 'Nearly there, but the connection dropped. Tap Link this device to finish.';
+            return 'Nearly there, but the connection dropped. Tap the Link button to finish.';
         }
         useLink(code, true);
-        return 'Sync is on. On your other device, open Settings and tap Link this device.';
+        return 'Sync is on. On your other device, open Settings and tap the Link button under Sync.';
     }),
     'passkey-link': () => void setSync(async () => {
         const code = await readPasskey();
@@ -564,7 +564,7 @@ const actions = {
             link.passkey = 1;
             saveLink(link);
         }
-        return 'Done. On your other device, open Settings and tap Link this device.';
+        return 'Done. On your other device, open Settings and tap the Link button under Sync.';
     }),
     'by-code': () => { S.sync.byCode = true; S.sync.note = ''; draw(); },
     'sync-now': () => void runSync(),
