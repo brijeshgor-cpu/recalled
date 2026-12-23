@@ -17,5 +17,11 @@ export function shortDate(s: string): string {
   return m && d ? `${Number(d)} ${MONTHS[+m - 1]!.slice(0, 3)}` : '';
 }
 
+/** What the Date choice says once something is picked: '18 Dec', with the year if it isn't this one. */
+export function pickedDate(s: string, now = new Date()): string {
+  const y = s.slice(0, 4), d = shortDate(s);
+  return !s ? 'Date' : !d ? y : y === String(now.getFullYear()) ? d : `${d} ${y}`;
+}
+
 export function monthOf(s: string): string { return s.slice(0, 7); }
 export const monthName = (i: number): string => MONTHS[i] ?? '';

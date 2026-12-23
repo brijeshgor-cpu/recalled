@@ -1,6 +1,6 @@
 import { type Item, KIND_NAME, KINDS, ratingWord, statusName } from '../model.js';
 import { decide, yearFor } from '../library.js';
-import { html, icon, type Safe, slider, tabs, toggle } from '../ui.js';
+import { html, icon, type Safe, slider, tabs, toggle, whenTabs } from '../ui.js';
 import { S } from '../state.js';
 
 export function sameNote(): Safe | '' {
@@ -12,7 +12,7 @@ export function sameNote(): Safe | '' {
   };
   return html`<p class="notice"><span>${matches[0]!.title} is already in Recalled.</span>${same && html`<button type="button" data-do="open-same" data-id="${same.id}">Open it</button>`}</p>
     <div class="chips" role="group" aria-label="Which one is it?">${matches.map((i) => html`<button type="button" data-do="d-match" data-v="${i.id}" aria-pressed="${i === same}">${again(i)}</button>`)}<button type="button" data-do="d-match" data-v="new" aria-pressed="${!same}">It’s a different one</button></div>
-    ${!same && html`<label class="field"><span>Year it came out</span><input id="d-made" inputmode="numeric" maxlength="4" placeholder="2021" value="${year}" aria-describedby="d-made-note"></label><p class="quiet" id="d-made-note" role="status">${yearNote()}</p>`}`;
+    ${!same && html`<label class="field"><span>Year it came out</span><input id="d-made" inputmode="numeric" maxlength="4" placeholder="Add" value="${year}" aria-describedby="d-made-note"></label><p class="quiet" id="d-made-note" role="status">${yearNote()}</p>`}`;
 }
 /** Why a different one can't be saved yet. */
 export function yearNote(): string {
@@ -27,8 +27,8 @@ export function add(): Safe {
     <div id="same">${sameNote()}</div>
     ${tabs('d-kind', 'Type', KINDS.map((k): [string, string] => [k, KIND_NAME[k]]), d.kind)}
     <div class="chips" role="group" aria-label="Status">${(['done', 'now', 'want'] as const).map((s) => html`<button type="button" data-do="d-status" data-v="${s}" aria-pressed="${s === d.status}">${statusName(s, d.kind)}</button>`)}</div>
-    ${d.status === 'done' && html`<div><b>When</b>${tabs('d-when', 'When', [['today', 'Today'], ['month', 'This month'], ['none', 'Not sure'], ['pick', 'Date']], d.when)}
-      ${d.when === 'pick' && html`<div class="pick"><label class="field"><span>Day</span><input type="date" id="d-date" value="${d.date.length === 10 ? d.date : ''}"></label><label class="field"><span>Or just a year</span><input id="d-year" inputmode="numeric" maxlength="4" placeholder="2019" value="${d.date.length === 4 ? d.date : ''}"></label></div>`}</div>`}
+    ${d.status === 'done' && html`<div><b>When</b>${whenTabs('d-when', 'd-date', [['today', 'Today'], ['month', 'This month'], ['none', 'Not sure']], d.when, d.date)}
+      <label class="field" id="d-year-row" ${d.when === 'pick' ? '' : html`hidden`}><span>Or just a year</span><input id="d-year" inputmode="numeric" maxlength="4" placeholder="Add" value="${d.date.length === 4 ? d.date : ''}"></label></div>`}
     ${d.status !== 'want' && html`<div><div class="between"><b>Rating</b><span class="quiet" id="d-r-out">${d.rating ? `${d.rating}, ${ratingWord(d.rating).toLowerCase()}` : 'Optional'}</span></div>${slider('d-rating', d.rating ?? 1, 1, 10, 0.5, 'Your rating', d.rating ? '' : 'unset')}</div>`}
     ${d.more ? html`<div class="fields">
       <label class="field"><span>${book ? 'Author' : 'Director or cast'}</span><input id="d-by" value="${d.by}" placeholder="Add"></label>

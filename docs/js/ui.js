@@ -1,5 +1,6 @@
 import { KIND_NAME } from './model.js';
 import { named } from './state.js';
+import { pickedDate, today } from './dates.js';
 export class Safe {
     s;
     constructor(s) {
@@ -22,6 +23,10 @@ export const score = (r) => (r ? html `<span class="score"><span class="sr">Rate
 /** A row of plain text choices. */
 export function tabs(name, label, opts, on) {
     return html `<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html `<button type="button" class="${v in KIND_NAME ? `k-${v}` : ''}" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
+}
+/** Quick answers to "when", then Date. The real date field lies over the word Date, so one tap opens the phone's own calendar. */
+export function whenTabs(name, id, opts, on, date = '') {
+    return html `<div class="tabs when" role="group" aria-label="When">${opts.map(([v, l]) => html `<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}<label class="day ${on === 'pick' ? 'on' : ''}"><span>${pickedDate(date)}</span><input type="date" id="${id}" max="${today()}" value="${date.length === 10 ? date : ''}" aria-label="Choose a date"></label></div>`;
 }
 /** One title in a list: its name, a line about it, and your rating. */
 export function entry(i, side = '') {

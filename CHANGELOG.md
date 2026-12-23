@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2, 23 December 2026
+- Tapping Date opens the calendar straight away, when adding a title and when finishing one. The separate Day row is gone.
+- An unfinished or cancelled date no longer saves as "date not known".
+
 ## 0.2.1, 23 December 2026
 - New look: bright, with a colour for each type. Films are coral, TV is blue, books are yellow, on every screen and in shared pictures. The green is gone.
 - Bigger titles and controls, a coloured add box, and months in "Your year" split by type. Dark mode is now true black.

@@ -71,5 +71,5 @@ export function options() {
       <p class="quiet" role="status">${S.message}</p>
       <a class="line" href="#many">Add several titles</a><button class="line" data-do="csv" ${mine ? '' : html `disabled`}>Export a spreadsheet (CSV)</button></section>
     <section>${S.confirm === 'all' ? html `<div class="ask"><b>Delete everything?</b><p class="quiet">This can’t be undone without a backup.</p><div class="pair"><button class="soft danger" data-do="delete-all">Delete everything</button><button class="soft" data-do="confirm" data-v="">Cancel</button></div></div>` : html `<button class="line danger" data-do="confirm" data-v="all">Delete everything</button>`}</section>
-    <p class="quiet">Recalled 0.2.1. Nothing you enter leaves this device unless you share it.</p>`;
+    <p class="quiet">Recalled 0.2.2. Nothing you enter leaves this device unless you share it.</p>`;
 }

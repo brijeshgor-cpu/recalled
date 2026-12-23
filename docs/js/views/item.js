@@ -1,7 +1,7 @@
 import { KIND_NAME, ratingWord, STATUSES, statusName } from '../model.js';
 import { bookPercent } from '../library.js';
 import { longDate } from '../dates.js';
-import { html, icon, score, slider } from '../ui.js';
+import { html, icon, score, slider, whenTabs } from '../ui.js';
 import { named, S } from '../state.js';
 const field = (k, label, v, o = {}) => html `<label class="field"><span>${label}</span><input data-field="${k}" id="f-${k}" value="${v}" placeholder="${o.hint ?? 'Add'}" inputmode="${o.mode ?? 'text'}" autocomplete="off" ${o.list ? html `list="${o.list}"` : ''}></label>`;
 function progress(i) {
@@ -18,7 +18,7 @@ function progress(i) {
     ${!full && html `<button class="text" data-do="ask-finish">Finish season ${i.season} now</button>`}</section>`;
 }
 export function finishForm() {
-    return html `<section class="ask"><b>When did you finish?</b><div class="tabs">${[['today', 'Today'], ['month', 'This month'], ['year', 'This year'], ['none', 'Not sure']].map(([v, l]) => html `<button data-do="finish" data-v="${v}">${l}</button>`)}</div><label class="field"><span>Another date</span><input type="date" id="finish-date"></label><button class="text" data-do="ask-finish">Cancel</button></section>`;
+    return html `<section class="ask"><b>When did you finish?</b>${whenTabs('finish', 'finish-date', [['today', 'Today'], ['month', 'This month'], ['year', 'This year'], ['none', 'Not sure']], '')}<button class="main wide" id="finish-on" data-do="finish" data-v="pick" hidden></button><button class="text" data-do="ask-finish">Cancel</button></section>`;
 }
 export function item(i) {
     const active = i.status === 'now';

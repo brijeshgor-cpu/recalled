@@ -37,6 +37,16 @@ await step('keeps two titles with the same name apart', async () => {
   await act('undo'); assert.equal(await p.locator('.entry', { hasText: 'Dune' }).count(), 1); assert.equal(await p.locator('#view').getByText('(1984)').count(), 0);
   await p.locator('.entry', { hasText: 'Dune' }).click(); await act('confirm'); await act('delete'); });
 await step('Enter in a detail saves, and never changes the type', async () => { await act('add'); await title().fill('Emma'); await act('d-kind', 'book'); await act('d-more'); await p.fill('#d-by', 'Jane Austen'); await p.keyboard.press('Enter'); await has('Emma'); assert.match(await p.locator('.entry', { hasText: 'Emma' }).textContent(), /Book/); await act('undo'); });
+await step('Date opens the calendar in one tap', async () => {
+  const opens = async () => p.evaluate(() => document.activeElement.type === 'date');
+  await act('add'); await title().fill('Heat'); await act('d-kind', 'film'); await p.locator('#add .day').click(); assert.ok(await opens()); await p.keyboard.press('Escape'); if (!(await p.locator('#add').isVisible())) { await act('add'); await title().fill('Heat'); await p.locator('#d-date').focus(); }
+  assert.equal(await p.locator('#add [data-do=d-when][data-v=today]').getAttribute('aria-pressed'), 'true'); assert.equal(await p.getByText('Day', { exact: true }).count(), 0);
+  await p.evaluate(() => { window.kept = document.querySelector('#d-date'); });
+  await p.fill('#d-date', '2024-03-05'); assert.equal(await p.locator('#add .day span').innerText(), '5 Mar 2024'); assert.ok(await p.evaluate(() => window.kept === document.querySelector('#d-date')), 'calendar stays open'); await shot('1c-date', false);
+  await p.fill('#d-year', '20'); assert.equal(await p.locator('#add .day span').innerText(), '5 Mar 2024'); await p.fill('#d-year', '2019'); assert.equal(await p.locator('#add .day span').innerText(), '2019'); assert.equal(await p.inputValue('#d-date'), '');
+  await p.fill('#d-date', '2024-03-05'); await p.locator('#d-save').click(); await has('March 2024');
+  await p.locator('.entry', { hasText: 'Heat' }).click(); await act('ask-finish'); await p.locator('#view .day').click(); await p.keyboard.press('Escape'); await p.fill('#finish-date', '2025-07-09'); await shot('1d-finish', false); await p.getByRole('button', { name: 'Finished 9 July 2025' }).click(); await has('9 July 2025'); assert.equal(await p.locator('.past').count(), 2);
+  await act('confirm'); await act('delete'); });
 await step('undo takes back an add', async () => { await act('add'); await title().fill('Mistake'); await p.locator('#d-save').click(); await has('Mistake'); await act('undo'); assert.equal(await p.getByText('Mistake').count(), 0); });
 await step('tracks a series episode by episode', async () => {
   await act('add'); await title().fill('Slow Horses'); await act('d-kind', 'tv'); await act('d-status', 'now'); await p.locator('#d-save').click();

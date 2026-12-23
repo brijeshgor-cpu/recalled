@@ -1,7 +1,7 @@
 import { type Item, KIND_NAME, ratingWord, STATUSES, statusName } from '../model.js';
 import { bookPercent } from '../library.js';
 import { longDate } from '../dates.js';
-import { html, icon, type Safe, score, slider } from '../ui.js';
+import { html, icon, type Safe, score, slider, whenTabs } from '../ui.js';
 import { named, S } from '../state.js';
 
 const field = (k: string, label: string, v: string | number, o: { mode?: string; list?: string; hint?: string } = {}): Safe =>
@@ -21,7 +21,7 @@ function progress(i: Item): Safe | '' {
 }
 
 export function finishForm(): Safe {
-  return html`<section class="ask"><b>When did you finish?</b><div class="tabs">${([['today', 'Today'], ['month', 'This month'], ['year', 'This year'], ['none', 'Not sure']] as const).map(([v, l]) => html`<button data-do="finish" data-v="${v}">${l}</button>`)}</div><label class="field"><span>Another date</span><input type="date" id="finish-date"></label><button class="text" data-do="ask-finish">Cancel</button></section>`;
+  return html`<section class="ask"><b>When did you finish?</b>${whenTabs('finish', 'finish-date', [['today', 'Today'], ['month', 'This month'], ['year', 'This year'], ['none', 'Not sure']], '')}<button class="main wide" id="finish-on" data-do="finish" data-v="pick" hidden></button><button class="text" data-do="ask-finish">Cancel</button></section>`;
 }
 
 export function item(i: Item): Safe {

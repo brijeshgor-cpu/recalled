@@ -1,7 +1,7 @@
 import { type Item, type Kind, type Status, makeItem, cleanDate, cleanRating, ratingWord } from './model.js';
 import * as L from './library.js';
 import * as store from './store.js';
-import { today } from './dates.js';
+import { longDate, pickedDate, today } from './dates.js';
 import { readBackup, toBackup, toCsv } from './backup.js';
 import { shareImage, shareText } from './share.js';
 import { yearOf } from './insights.js';
@@ -169,7 +169,7 @@ const actions: Record<string, Act> = {
   },
   episode: (v) => { const i = current(), n = +v; put({ ...i, episode: i.episode === n ? n - 1 : n, updated: Date.now() }); },
   'ask-finish': () => { S.asking = S.asking ? '' : openId(); draw(); if (S.asking) $('.ask')?.scrollIntoView({ block: 'center' }); },
-  finish: (v) => { const i = current(); S.asking = ''; change(i, L.finish(i, when(v)), 'Finished'); },
+  finish: (v) => { const i = current(); S.asking = ''; change(i, L.finish(i, when(v, $<HTMLInputElement>('#finish-date')?.value)), 'Finished'); },
   unfinish: (v) => { const i = current(); change(i, { ...i, finishes: i.finishes.filter((_, n) => n !== +v), updated: Date.now() }, 'Date removed'); },
   start: (_, id) => { const i = find(id)!; const n = L.start(i); change(i, n, i.kind === 'tv' && i.status === 'done' ? `Season ${n.season} started` : `${i.title} started`); },
   recommend: () => { const i = current(); put({ ...i, recommend: !i.recommend, updated: Date.now() }); },
@@ -204,7 +204,7 @@ const actions: Record<string, Act> = {
   'd-kind': (v) => { S.draft.kind = v as Kind; S.draft.match = S.draft.year = ''; drawSheet(); },
   'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new') $('#d-made')?.focus(); },
   'd-status': (v) => { S.draft.status = v as Draft['status']; drawSheet(); },
-  'd-when': (v) => { S.draft.when = v as Draft['when']; drawSheet(); },
+  'd-when': (v) => { S.draft.when = v as Draft['when']; S.draft.date = ''; drawSheet(); },
   'd-more': () => { S.draft.more = true; drawSheet(); $('#d-by')?.focus(); },
   'd-recommend': () => { S.draft.recommend = !S.draft.recommend; drawSheet(); }
 };
@@ -215,6 +215,21 @@ document.addEventListener('click', (e) => {
   if (b.closest('form')) e.preventDefault();
   actions[b.dataset.do!]?.(b.dataset.v ?? '', b.dataset.id ?? '');
 });
+
+// Choosing a date never redraws the screen: that would close the phone's calendar while it is open.
+function mark(input: HTMLElement, date: string, on = !!date): void {
+  const day = input.closest('.when')!.querySelector('.day')!;
+  day.classList.toggle('on', on); day.querySelector('span')!.textContent = pickedDate(on ? date : '');
+}
+function pickWhen(t: HTMLInputElement): void {
+  const d = S.draft, v = t.value.trim(), date = $<HTMLInputElement>('#d-date')!, year = $<HTMLInputElement>('#d-year')!;
+  if (t === year && v && !/^\d{4}$/.test(v)) return; // still typing
+  if (t === date) year.value = ''; else date.value = '';
+  // Nothing chosen goes back to Today, in plain sight, instead of saving an unknown date.
+  d.date = v; d.when = v ? 'pick' : 'today';
+  mark(date, v); sheet.querySelectorAll<HTMLElement>('[data-do="d-when"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === d.when)));
+}
+document.addEventListener('focusin', (e) => { if ((e.target as HTMLElement).id === 'd-date') $('#d-year-row')!.hidden = false; });
 
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement, d = S.draft;
@@ -229,7 +244,8 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'd-rating') { d.rating = cleanRating(t.value); t.classList.remove('unset'); set('d-r-out', `${d.rating}, ${ratingWord(d.rating!).toLowerCase()}`); }
   else if (t.id === 'd-title') { d.title = t.value.replace(/\n/g, ' '); d.match = d.year = ''; ready(); $('#same')!.innerHTML = String(sameNote()); }
   else if (t.id === 'd-made') { d.year = t.value.trim(); ready(); set('d-made-note', yearNote()); }
-  else if (t.id === 'd-date' || t.id === 'd-year') d.date = t.value;
+  else if (t.id === 'd-date' || t.id === 'd-year') pickWhen(t);
+  else if (t.id === 'finish-date') { const go = $('#finish-on')!; mark(t, t.value); go.hidden = !t.value; go.textContent = `Finished ${longDate(t.value)}`; }
   else if (/^d-(by|where|from|note)$/.test(t.id)) d[t.id.slice(2) as 'by'] = t.value;
   if (t.id.startsWith('d-')) saveDraft();
 });
@@ -242,7 +258,6 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (!i) return;
-  if (t.id === 'finish-date' && cleanDate(t.value)) { S.asking = ''; change(i, L.finish(i, cleanDate(t.value)), 'Finished'); return; }
   if (t.id === 'rating') {
     const rating = cleanRating(t.value), f = [...i.finishes];
     // A new rating also belongs to the latest time you finished it.
