@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0, 23 December 2026
+- Sync between devices, if you want it. Turn it on in Settings and enter the code on your other device. Titles are scrambled before they leave, and the later edit wins.
+- Several open tabs keep up with each other.
+
 ## 0.3.0, 23 December 2026
 - New "Recommended to me" tab: note what people tell you to watch or read, grouped by person, with what you made of it. Tips are in your wishlist too.
 - One title can be recommended by several people. Separate names with commas.

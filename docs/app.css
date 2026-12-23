@@ -142,6 +142,8 @@ textarea.boxed { background: var(--fill); border-radius: 16px; padding: 16px 18p
 .ask { background: var(--fill); border-radius: 20px; padding: 20px; margin-top: 28px; } .ask .tabs { margin-inline: -20px; padding-inline: 20px; } .ask .soft { background: var(--bg); } .ask > p { margin-top: 2px; }
 .item > .text.danger { margin-top: 24px; }
 
+.first { margin-top: 14px; } .synced { margin-top: 10px; font-weight: 600; } .code { margin: 12px 0; font-size: 24px; font-weight: 700; line-height: 1.35; letter-spacing: .02em; font-variant-numeric: tabular-nums; -webkit-user-select: all; user-select: all; } #sync .ask { margin-top: 14px; }
+
 /* wishlist, recommend, year */
 .tipadd { margin-top: 18px; } .person h2 { margin-bottom: 0; font-size: 26px; overflow-wrap: anywhere; } .person .list { margin-top: 6px; } .who .chips { margin: 10px 0 4px; } .why { margin-top: 8px; } .empty .main { display: inline-flex; margin-top: 4px; }
 #view .panel { margin-top: 18px; } .panel .row + .row { margin-top: 20px; } .panel .row .big { font-size: 40px; font-weight: 800; letter-spacing: -.055em; line-height: 1; margin-bottom: 6px; } .panel .row { gap: 14px; }

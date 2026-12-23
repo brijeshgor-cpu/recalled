@@ -1,6 +1,8 @@
 // Writes the service worker with a version made from the files' contents, so an update always reaches people.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+const at = /SYNC_URL = '([^']*)'/.exec(readFileSync('docs/js/config.js', 'utf8'))[1];
+if (at && !readFileSync('docs/index.html', 'utf8').includes(`connect-src 'self' ${at};`)) throw new Error('docs/index.html does not allow the sync address in src/config.ts');
 const files = readdirSync('docs', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== 'sw.js' && !f.name.startsWith('.')).map((f) => `${f.parentPath}/${f.name}`.replace(/^docs\//, '')).sort();
 const h = createHash('sha256'); for (const f of files) h.update(readFileSync('docs/' + f));
 writeFileSync('docs/sw.js', `const CACHE = 'recalled-${h.digest('hex').slice(0, 10)}';

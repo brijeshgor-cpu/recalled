@@ -3,7 +3,7 @@
 Everything worth remembering. A private diary of the films, TV and books you enjoy, which you fill in yourself.
 
 - Text only. No posters or cover images.
-- No account, no server, no paid data, no tracking. Everything stays on the device (IndexedDB).
+- No account, no paid data, no tracking. Everything stays on the device (IndexedDB) unless you turn on sync.
 - Installs to the home screen and works offline.
 - No runtime dependencies. TypeScript is the only build tool.
 
@@ -24,6 +24,12 @@ Everything worth remembering. A private diary of the films, TV and books you enj
     node tools/icons.cjs    # icon.svg to the PNG sizes, needs Playwright
     node test/browser.mjs   # full run in Chrome, needs Playwright (set PW and CHROME if it isn't found)
 
+## Sync service
+
+The app looks for it at `SYNC_URL` in `src/config.ts`; leave that empty to turn sync off for everyone. To set up your own, create a D1 database, put its id in `cloudflare/wrangler.toml`, run `npx wrangler deploy` in `cloudflare/`, then change the address in `src/config.ts` and `docs/index.html`. It makes its own tables. The design is in `docs-dev/specs/2026-12-23-sync-design.md`.
+
+    node test/sync-browser.mjs   # two devices in Chrome against the real service code
+
 ## How it is laid out
 
 | File | Does |
@@ -34,6 +40,8 @@ Everything worth remembering. A private diary of the films, TV and books you enj
 | `src/insights.ts` | Year totals |
 | `src/share.ts` | Recommendation text and picture |
 | `src/backup.ts` | JSON backup and restore, CSV export |
+| `src/sync.ts`, `src/code.ts` | Merging between devices, and the code and encryption |
+| `cloudflare/` | The sync service: one Worker and one D1 database. It holds only unreadable records |
 | `src/views/` | The screens |
 | `src/app.ts` | Actions and navigation |
 | `docs-dev/` | Design notes and plans, kept out of the published app |
@@ -41,7 +49,7 @@ Everything worth remembering. A private diary of the films, TV and books you enj
 
 ## Known limits
 
-- Data lives in one browser on one device. Clearing browser data removes it, so save backups.
+- Without sync, data lives in one browser on one device. Clearing browser data removes it, so save backups.
 - No reminders. A web app cannot schedule them reliably without a server.
 - No app lock or encrypted backup yet. Backups are readable files.
 - No imports from Letterboxd, Goodreads or IMDb yet. "Add several" takes a pasted list.

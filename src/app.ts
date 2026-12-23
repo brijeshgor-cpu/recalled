@@ -6,6 +6,10 @@ import { readBackup, toBackup, toCsv } from './backup.js';
 import { shareImage, shareText } from './share.js';
 import { yearOf } from './insights.js';
 import { VERSION } from './version.js';
+import { SYNC_URL } from './config.js';
+import { keysFrom, newCode, readCode, showCode } from './code.js';
+import { call, type Host, type Link, newLink, sync, SyncError } from './sync.js';
+import { canSync } from './views/sync.js';
 import { esc, fill, html, icon } from './ui.js';
 import { type Draft, emptyDraft, find, named, S } from './state.js';
 import { home, results } from './views/home.js';
@@ -26,6 +30,7 @@ const openId = (): string => (route().startsWith('item-') ? route().slice(5) : '
 const go = (r: string): void => { location.hash = r; };
 
 function draw(): void {
+  waiting = false;
   S.twins = L.twins(S.items);
   const r = route(), i = openId() ? find(openId()) : undefined;
   const same = r === shown, focus = same ? document.activeElement : null;
@@ -46,6 +51,11 @@ function tint(): void {
   const top = sheet.open ? sheet : view.querySelector('.banner') ?? document.body, c = getComputedStyle(top).backgroundColor;
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = c; });
 }
+/** Redraws for news from another device, but never under someone's fingers. */
+let waiting = false;
+const typing = (): boolean => { const a = document.activeElement; return !!a && view.contains(a) && a.matches('input, textarea, select'); };
+function refresh(): void { if (typing()) waiting = true; else draw(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (waiting && !typing()) draw(); }, 400));
 function grow(t: HTMLTextAreaElement): void { if (t.classList.contains('boxed')) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 
 function toast(text: string, back: (() => void) | null = null): void {
@@ -54,18 +64,26 @@ function toast(text: string, back: (() => void) | null = null): void {
   toastBox.classList.add('on');
   toastTimer = window.setTimeout(() => toastBox.classList.remove('on'), back ? 6000 : 3000);
 }
+// Other open tabs reload when this one saves, so none of them works from an old copy.
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('recalled') : null;
+async function saved(p: Promise<unknown>): Promise<void> { await safely(p.then(() => tabs?.postMessage(0))); queueSync(); }
 async function safely(p: Promise<unknown>): Promise<void> { try { await p; } catch { toast('That didn’t save. Your device may be out of space.'); } }
 
-function put(i: Item, redraw = true): void {
-  const at = S.items.findIndex((x) => x.id === i.id);
+/** Marks a change as later than anything known about the title, so it wins on every device. Undo counts as a change. */
+function stamp(i: Item): Item {
+  const was = Math.max(i.updated, find(i.id)?.updated ?? 0, S.link?.seen[i.id]?.[1] ?? 0, S.link?.gone[i.id] ?? 0);
+  return { ...i, updated: Math.max(Date.now(), was + 1) };
+}
+function put(item: Item, redraw = true): void {
+  const i = stamp(item), at = S.items.findIndex((x) => x.id === i.id);
   if (at < 0) S.items.unshift(i); else S.items[at] = i;
-  void safely(store.put([i]));
+  void saved(store.put([i]));
   if (redraw) draw();
 }
 function change(i: Item, next: Item, text: string): void {
   put(next); toast(text, () => { put({ ...i }); });
 }
-function drop(ids: string[]): void { S.items = S.items.filter((i) => !ids.includes(i.id)); S.chosen = S.chosen.filter((c) => !ids.includes(c)); void safely(store.remove(ids)); }
+function drop(ids: string[]): void { if (S.link) { for (const id of ids) S.link.gone[id] = Math.max(Date.now(), (find(id)?.updated ?? 0) + 1); saveLink(S.link); } S.items = S.items.filter((i) => !ids.includes(i.id)); S.chosen = S.chosen.filter((c) => !ids.includes(c)); void saved(store.remove(ids)); }
 
 // ---- adding
 
@@ -147,6 +165,56 @@ async function save(text: string, name: string, type: string): Promise<boolean> 
   return true;
 }
 
+// ---- syncing
+
+let running = false, again = false, syncTimer = 0;
+function saveLink(l: Link | null): void { store.setting('sync', l ? JSON.stringify(l) : ''); }
+function readLink(): Link | null { try { const l = JSON.parse(store.setting('sync') || 'null') as Link | null; return l?.code && l.seen && l.gone ? l : null; } catch { return null; } }
+function showSync(): void { if (route() === 'options') refresh(); }
+function queueSync(ms = 1500): void { if (S.link) { clearTimeout(syncTimer); syncTimer = window.setTimeout(() => void runSync(), ms); } }
+
+function hostFor(link: Link): Host {
+  return {
+    url: SYNC_URL, link, items: () => S.items, save: () => { if (S.link === link) saveLink(link); },
+    apply: async (put, gone) => {
+      if (S.link !== link) return;
+      const next = new Map(S.items.map((i) => [i.id, i])); for (const id of gone) next.delete(id); for (const i of put) next.set(i.id, i);
+      S.items = [...next.values()].sort((a, b) => b.created - a.created); S.chosen = S.chosen.filter((c) => next.has(c));
+      await store.put(put); await store.remove(gone); tabs?.postMessage(0); refresh();
+    }
+  };
+}
+async function runSync(): Promise<void> {
+  const link = S.link; if (!link || !canSync()) return;
+  if (running) { again = true; return; }
+  running = S.sync.busy = true; showSync();
+  try {
+    // One tab at a time.
+    await (navigator.locks ? navigator.locks.request('recalled-sync', () => sync(hostFor(link))) : sync(hostFor(link)));
+    S.sync.error = '';
+  } catch (e) {
+    const why = e instanceof SyncError ? e.why : 'server';
+    if (S.link !== link) { /* stopped meanwhile */ } else if (why === 'unknown') { S.link = null; saveLink(null); S.sync.note = 'Syncing was stopped and the synced copy erased from another device. Your titles are still here.'; }
+    else { S.sync.error = why; if (why === 'server') queueSync(60000); }
+  }
+  running = S.sync.busy = false; showSync();
+  if (again) { again = false; queueSync(200); }
+}
+/** Starts or stops syncing, and says what went wrong if it can't. */
+async function setSync(work: () => Promise<string>): Promise<void> {
+  if (S.sync.busy) return;
+  S.sync.busy = true; S.sync.note = ''; showSync();
+  try { S.sync.note = await work(); } catch (e) {
+    const why = e instanceof SyncError ? e.why : 'server';
+    S.sync.note = why === 'offline' ? 'No connection. Try again when you’re online.' : why === 'unknown' ? 'No synced diary uses that code. It may have been stopped.' : why === 'full' ? 'No more diaries can be synced.' : 'That didn’t work. Try again in a minute.';
+  }
+  S.sync.busy = running; draw(); queueSync(0);
+}
+function useLink(code: string): void { S.link = newLink(code); saveLink(S.link); S.sync.error = ''; S.sync.typed = ''; S.confirm = ''; }
+if (tabs) tabs.onmessage = async () => { S.items = (await store.load()).sort((a, b) => b.created - a.created); if (!running) S.link = readLink(); refresh(); };
+window.addEventListener('online', () => queueSync(0));
+document.addEventListener('visibilitychange', () => queueSync(0));
+
 // ---- actions
 
 type Act = (v: string, id: string) => void;
@@ -196,15 +264,25 @@ const actions: Record<string, Act> = {
   'save-many': () => {
     const { fresh, known } = L.parseLines(S.many, S.manyKind, S.items), list = [...new Set(known)];
     if (!fresh.length && !known.length) { S.message = 'Type at least one title first.'; draw(); return; }
-    S.items.unshift(...fresh); void safely(store.put(fresh)); S.many = '';
+    const now = fresh.map(stamp); S.items.unshift(...now); void saved(store.put(now)); S.many = '';
     S.message = `${fresh.length} added.${list.length ? ` Already here: ${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''}.` : ''}`; draw();
   },
   backup: () => void save(toBackup(S.items), `recalled-${today()}.json`, 'application/json').then((ok) => { if (ok) { store.setting('backup', String(Date.now())); draw(); } }),
   'copy-backup': () => void copy(S.backupText, 'Copied'),
   csv: () => void save(toCsv(S.items), `recalled-${today()}.csv`, 'text/csv'),
-  restore: () => { const a = S.restore!.add; S.items.push(...a); void safely(store.put(a)); S.restore = null; S.message = `${a.length} added.`; draw(); },
+  restore: () => { const a = S.restore!.add.map(stamp); S.items.push(...a); void saved(store.put(a)); S.restore = null; S.message = `${a.length} added.`; draw(); },
   'restore-cancel': () => { S.restore = null; draw(); },
-  'delete-all': () => { S.items = []; S.chosen = []; S.confirm = ''; store.setting('backup', ''); void safely(store.clear()); go('home'); toast('Everything deleted'); },
+  'delete-all': () => { drop(S.items.map((i) => i.id)); S.confirm = ''; store.setting('backup', ''); void safely(store.clear()); go('home'); toast('Everything deleted'); },
+  'sync-start': () => void setSync(async () => { const code = await newCode(); await call({ url: SYNC_URL }, await keysFrom(code), 'create'); useLink(code); S.sync.show = true; return ''; }),
+  'sync-join': () => void setSync(async () => {
+    const code = await readCode(S.sync.typed); if (!code) return 'There’s a mistake in that code. Check it against your other device.';
+    await call({ url: SYNC_URL }, await keysFrom(code), 'pull', { since: Number.MAX_SAFE_INTEGER }); useLink(code); return 'This device is linked.';
+  }),
+  'sync-now': () => void runSync(),
+  'sync-show': () => { S.sync.show = !S.sync.show; draw(); },
+  'sync-copy': () => void copy(showCode(S.link!.code), 'Copied. Keep it somewhere safe.'),
+  'sync-off': () => { S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; S.sync.note = 'This device has stopped syncing.'; draw(); },
+  'sync-erase': () => void setSync(async () => { await call({ url: SYNC_URL }, await keysFrom(S.link!.code), 'erase'); S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; return 'Syncing has stopped and the synced copy is erased.'; }),
   'save-new': () => saveNew(),
   'd-kind': (v) => { S.draft.kind = v as Kind; S.draft.match = S.draft.year = ''; drawSheet(); },
   'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new') $('#d-made')?.focus(); },
@@ -246,6 +324,7 @@ document.addEventListener('input', (e) => {
   else if (t.id === 'rating') { set('r-out', t.value); $('#r-out')?.classList.remove('none'); set('r-sub', ratingWord(+t.value)); }
   else if (t.id === 'progress') { const i = current(); set('p-out', `${i.pages ? Math.round((+t.value / i.pages) * 100) : t.value}%`); if (i.pages) set('p-sub', `Page ${t.value} of ${i.pages}`); }
   else if (t.id === 'many') S.many = t.value;
+  else if (t.id === 'sync-code') { const had = !!S.sync.typed.trim(); S.sync.typed = t.value; if (had !== !!t.value.trim()) draw(); }
   else if (t.id === 'd-rating') { d.rating = cleanRating(t.value); t.classList.remove('unset'); set('d-r-out', `${d.rating}, ${ratingWord(d.rating!).toLowerCase()}`); }
   else if (t.id === 'd-title') { d.title = t.value.replace(/\n/g, ' '); d.match = d.year = ''; ready(); $('#same')!.innerHTML = String(sameNote()); }
   else if (t.id === 'd-made') { d.year = t.value.trim(); ready(); set('d-made-note', yearNote()); }
@@ -293,16 +372,18 @@ document.addEventListener('keydown', (e) => {
 });
 sheet.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });
 window.addEventListener('scroll', () => { if (shown === route()) places[shown] = window.scrollY; }, { passive: true });
-window.addEventListener('hashchange', () => { S.asking = ''; S.confirm = ''; S.reveal = false; S.message = ''; S.restore = null; S.image = ''; S.backupText = ''; draw(); });
+window.addEventListener('hashchange', () => { S.asking = ''; S.confirm = ''; S.reveal = false; S.message = ''; S.restore = null; S.image = ''; S.backupText = ''; S.sync.note = ''; S.sync.show = false; draw(); });
 
 function theme(): void { const t = store.setting('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else if (t === 'system') delete document.documentElement.dataset.theme; }
 
 $('#nav')!.innerHTML = String(html`<a href="#home" aria-label="Home">${icon('home')}</a><a href="#wishlist" aria-label="Wishlist">${icon('wish')}</a><button data-do="add" aria-label="Add a title">${icon('plus')}</button><a href="#tips" aria-label="Recommended to me">${icon('tips')}</a><a href="#year" aria-label="Your year">${icon('year')}</a>`);
 theme();
 S.items = (await store.load()).sort((a, b) => b.created - a.created);
+S.link = canSync() ? readLink() : null;
 // Versions before 0.2.1 could fill the app with made-up titles. Clear any that are left.
 const madeUp = S.items.filter((i) => i.example).map((i) => i.id);
 if (madeUp.length) drop(madeUp);
+queueSync(0);
 draw();
 try { const d = JSON.parse(sessionStorage.getItem('recalled-draft') ?? 'null'); if (d?.open && typeof d.title === 'string') { S.draft = { ...emptyDraft(), ...d }; sheet.showModal(); drawSheet(true); } } catch { /* no draft to bring back */ }
 if (!preview && 'serviceWorker' in navigator && location.protocol.startsWith('http')) void navigator.serviceWorker.register('sw.js').catch(() => undefined);

@@ -8,6 +8,7 @@ export const S = {
     recKind: '', chosen: [], ratings: true, where: true, notes: false, image: '',
     year: String(new Date().getFullYear()), month: new Date().getMonth(),
     asking: '', confirm: '', reveal: false, many: '', manyKind: 'film', restore: null, message: '', backupText: '',
+    link: null, sync: { busy: false, error: '', note: '', show: false, typed: '' },
     draft: emptyDraft()
 };
 /** The title, with its year when another title has the same name. */

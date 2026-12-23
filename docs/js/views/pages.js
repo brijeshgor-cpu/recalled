@@ -7,6 +7,7 @@ import { entry, html, icon, score, tabs, toggle } from '../ui.js';
 import { find, named, S } from '../state.js';
 import { lasting, setting } from '../store.js';
 import { kindTabs } from './home.js';
+import { canSync, syncSection } from './sync.js';
 const why = (i) => (i.from ? `From ${i.from}` : i.note.split('\n')[0].slice(0, 60));
 export function wishPool() { return select(S.items, { kind: S.wishKind || undefined, status: 'want' }); }
 export function wishlist() {
@@ -73,13 +74,14 @@ export function options() {
     const days = at ? Math.floor((Date.now() - Number(at)) / 864e5) : -1;
     return html `<header class="top detail"><button class="ico" data-do="back" aria-label="Back">${icon('back')}</button></header><h1 class="pagehead">Settings</h1>
     <section><h2>Appearance</h2>${tabs('theme', 'Appearance', [['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], theme)}</section>
-    <section><h2>Your library</h2><p class="quiet">${lasting ? 'Kept only on this device. If you clear your browser data or delete the app, it goes too, so save a backup now and then.' : 'This browser won’t let Recalled save anything. Titles you add will be lost when you close it.'}</p>
+    <section><h2>Your library</h2><p class="quiet">${lasting ? S.link ? 'Kept on this device and in your synced copy. Save a backup now and then as well: sync copies mistakes and deletions too.' : 'Kept only on this device. If you clear your browser data or delete the app, it goes too, so save a backup now and then.' : 'This browser won’t let Recalled save anything. Titles you add will be lost when you close it.'}</p>
       <p>${mine} ${mine === 1 ? 'title' : 'titles'}. ${days < 0 ? 'No backup yet.' : days === 0 ? 'Backed up today.' : `Last backup ${days} ${days === 1 ? 'day' : 'days'} ago.`}</p>
       <div class="pair"><button class="soft" data-do="backup" ${mine ? '' : html `disabled`}>Save a backup</button><label class="soft" for="file">Restore</label><input type="file" id="file" class="sr" accept=".json,application/json"></div>
       ${S.backupText && html `<textarea class="boxed" rows="5" readonly id="backup-text" aria-label="Backup">${S.backupText}</textarea><button class="text" data-do="copy-backup">Copy it</button>`}
       ${S.restore && html `<div class="ask"><b>${S.restore.add.length} new ${S.restore.add.length === 1 ? 'title' : 'titles'} in this backup</b><p class="quiet">${S.restore.same ? `${S.restore.same} you already have will be left as they are.` : 'Nothing you have now will change.'}</p><div class="pair"><button class="soft" data-do="restore" ${S.restore.add.length ? '' : html `disabled`}>Add them</button><button class="soft" data-do="restore-cancel">Cancel</button></div></div>`}
       <p class="quiet" role="status">${S.message}</p>
       <a class="line" href="#many">Add several titles</a><button class="line" data-do="csv" ${mine ? '' : html `disabled`}>Export a spreadsheet (CSV)</button></section>
-    <section>${S.confirm === 'all' ? html `<div class="ask"><b>Delete everything?</b><p class="quiet">This can’t be undone without a backup.</p><div class="pair"><button class="soft danger" data-do="delete-all">Delete everything</button><button class="soft" data-do="confirm" data-v="">Cancel</button></div></div>` : html `<button class="line danger" data-do="confirm" data-v="all">Delete everything</button>`}</section>
-    <p class="quiet">Nothing you enter leaves this device unless you share it.</p>`;
+    ${syncSection()}
+    <section>${S.confirm === 'all' ? html `<div class="ask"><b>Delete everything?</b><p class="quiet">${S.link ? 'It goes from your other devices too, and can’t be undone without a backup.' : 'This can’t be undone without a backup.'}</p><div class="pair"><button class="soft danger" data-do="delete-all">Delete everything</button><button class="soft" data-do="confirm" data-v="">Cancel</button></div></div>` : html `<button class="line danger" data-do="confirm" data-v="all">Delete everything</button>`}</section>
+    <p class="quiet">${S.link ? 'Your titles are scrambled before they leave this device. Only someone with your code can read them.' : `Nothing you enter leaves this device unless you share it${canSync() ? ' or turn on sync' : ''}.`}</p>`;
 }

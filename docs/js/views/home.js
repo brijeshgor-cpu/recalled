@@ -2,6 +2,7 @@ import { KIND_NAME, KIND_PLURAL, KINDS, statusName } from '../model.js';
 import { bookPercent, lastFinish, progressText, select, timeline } from '../library.js';
 import { longDate, shortDate } from '../dates.js';
 import { entry, html, icon, tabs } from '../ui.js';
+import { canSync } from './sync.js';
 import { named, S } from '../state.js';
 export const kindTabs = (name, on) => tabs(name, 'Type', [['', 'All'], ...KINDS.map((k) => [k, KIND_PLURAL[k]])], on);
 export function stepLabel(i) {
@@ -57,7 +58,7 @@ const inBrowserTab = () => navigator.standalone === false;
 export function home() {
     if (!S.items.length) {
         return html `<header class="top"><h1 class="brand">Recalled</h1><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></header>
-      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html `<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<div class="picks">${KINDS.map((k) => html `<button class="on-k k-${k}" data-do="add" data-v="${k}" aria-label="Add a ${k === 'tv' ? 'TV show' : k}">${icon(k)}<span>${KIND_NAME[k]}</span></button>`)}</div><a class="text" href="#many">Add several at once</a></div>`;
+      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html `<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<div class="picks">${KINDS.map((k) => html `<button class="on-k k-${k}" data-do="add" data-v="${k}" aria-label="Add a ${k === 'tv' ? 'TV show' : k}">${icon(k)}<span>${KIND_NAME[k]}</span></button>`)}</div><a class="text" href="#many">Add several at once</a>${canSync() && html `<a class="text" href="#options">Use my diary from another device</a>`}</div>`;
     }
     const now = S.items.filter((i) => i.status === 'now' && (!S.kind || i.kind === S.kind));
     return html `<header class="top"><h1 class="brand">Recalled</h1><div><button class="ico" data-do="search" aria-label="${S.searching ? 'Close search' : 'Search'}" aria-expanded="${S.searching}">${icon(S.searching ? 'close' : 'search')}</button><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></div></header>
