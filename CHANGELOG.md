@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0, 23 December 2026
+- Link your devices with Face ID, Touch ID or your screen lock, with no code to type. The code still works, and stays in Settings as a backup.
+
 ## 0.4.0, 23 December 2026
 - Sync between devices, if you want it. Turn it on in Settings and enter the code on your other device. Titles are scrambled before they leave, and the later edit wins.
 - Several open tabs keep up with each other.

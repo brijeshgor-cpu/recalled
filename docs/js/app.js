@@ -9,6 +9,7 @@ import { VERSION } from './version.js';
 import { SYNC_URL } from './config.js';
 import { keysFrom, newCode, readCode, showCode } from './code.js';
 import { call, newLink, sync, SyncError } from './sync.js';
+import { canPasskey, readPasskey, savePasskey } from './passkey.js';
 import { canSync } from './views/sync.js';
 import { esc, fill, html, icon } from './ui.js';
 import { emptyDraft, find, named, S } from './state.js';
@@ -359,7 +360,8 @@ async function setSync(work) {
     draw();
     queueSync(0);
 }
-function useLink(code) { S.link = newLink(code); saveLink(S.link); S.sync.error = ''; S.sync.typed = ''; S.confirm = ''; }
+function useLink(code, passkey = false) { S.link = newLink(code); if (passkey)
+    S.link.passkey = 1; S.sync.byCode = false; saveLink(S.link); S.sync.error = ''; S.sync.typed = ''; S.confirm = ''; }
 if (tabs)
     tabs.onmessage = async () => { S.items = (await store.load()).sort((a, b) => b.created - a.created); if (!running)
         S.link = readLink(); refresh(); };
@@ -449,11 +451,47 @@ const actions = {
         useLink(code);
         return 'This device is linked.';
     }),
+    'passkey-new': () => void setSync(async () => {
+        if (!navigator.onLine)
+            return 'No connection. Try again when you’re online.';
+        const code = await newCode();
+        if (!await savePasskey(code))
+            return 'Sync wasn’t set up. Try again, or use a code instead.';
+        try {
+            await call({ url: SYNC_URL }, await keysFrom(code), 'create');
+        }
+        catch (e) {
+            if (e instanceof SyncError && e.why === 'full')
+                throw e;
+            return 'Nearly there, but the connection dropped. Tap Link this device to finish.';
+        }
+        useLink(code, true);
+        return 'Sync is on. On your other device, open Settings and tap Link this device.';
+    }),
+    'passkey-link': () => void setSync(async () => {
+        const code = await readPasskey();
+        if (!code)
+            return 'This device wasn’t linked. If you’ve only just set up the other one, wait a minute and try again.';
+        await call({ url: SYNC_URL }, await keysFrom(code), 'create');
+        useLink(code, true);
+        return 'This device is linked.';
+    }),
+    'passkey-add': () => void setSync(async () => {
+        const link = S.link;
+        if (!await savePasskey(link.code))
+            return 'That didn’t work. Your code still does.';
+        if (S.link === link) {
+            link.passkey = 1;
+            saveLink(link);
+        }
+        return 'Done. On your other device, open Settings and tap Link this device.';
+    }),
+    'by-code': () => { S.sync.byCode = true; S.sync.note = ''; draw(); },
     'sync-now': () => void runSync(),
     'sync-show': () => { S.sync.show = !S.sync.show; draw(); },
     'sync-copy': () => void copy(showCode(S.link.code), 'Copied. Keep it somewhere safe.'),
     'sync-off': () => { S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; S.sync.note = 'This device has stopped syncing.'; draw(); },
-    'sync-erase': () => void setSync(async () => { await call({ url: SYNC_URL }, await keysFrom(S.link.code), 'erase'); S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; return 'Syncing has stopped and the synced copy is erased.'; }),
+    'sync-erase': () => void setSync(async () => { await call({ url: SYNC_URL }, await keysFrom(S.link.code), 'erase'); const key = S.link.passkey; S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; return `Syncing has stopped and the synced copy is erased.${key ? ' You can delete the Recalled passkey in your device’s passwords.' : ''}`; }),
     'save-new': () => saveNew(),
     'd-kind': (v) => { S.draft.kind = v; S.draft.match = S.draft.year = ''; drawSheet(); },
     'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new')
@@ -619,7 +657,7 @@ document.addEventListener('keydown', (e) => {
 sheet.addEventListener('cancel', (e) => { e.preventDefault(); closeSheet(); });
 window.addEventListener('scroll', () => { if (shown === route())
     places[shown] = window.scrollY; }, { passive: true });
-window.addEventListener('hashchange', () => { S.asking = ''; S.confirm = ''; S.reveal = false; S.message = ''; S.restore = null; S.image = ''; S.backupText = ''; S.sync.note = ''; S.sync.show = false; draw(); });
+window.addEventListener('hashchange', () => { S.asking = ''; S.confirm = ''; S.reveal = false; S.message = ''; S.restore = null; S.image = ''; S.backupText = ''; S.sync.note = ''; S.sync.show = false; S.sync.byCode = false; draw(); });
 function theme() { const t = store.setting('theme'); if (t === 'light' || t === 'dark')
     document.documentElement.dataset.theme = t;
 else if (t === 'system')
@@ -633,6 +671,9 @@ const madeUp = S.items.filter((i) => i.example).map((i) => i.id);
 if (madeUp.length)
     drop(madeUp);
 queueSync(0);
+if (canSync())
+    void canPasskey().then((yes) => { S.sync.passkey = yes; if (yes)
+        showSync(); });
 draw();
 try {
     const d = JSON.parse(sessionStorage.getItem('recalled-draft') ?? 'null');

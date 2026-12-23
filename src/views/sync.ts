@@ -21,14 +21,17 @@ export function syncSection(): Safe | '' {
   if (!canSync()) return '';
   const y = S.sync, note = y.note && html`<p class="synced" role="status">${y.note}</p>`;
   if (!S.link) {
-    return html`<section id="sync"><h2>Sync</h2><p class="quiet">See the same diary on your phone and tablet. Titles are scrambled before they leave this device, so only your devices can read them.</p>
-      ${note}<button class="soft wide first" data-do="sync-start" ${y.busy ? html`disabled` : ''}>Sync my devices</button>
+    return html`<section id="sync"><h2>Sync</h2><p class="quiet">See the same diary on your phone and tablet. Titles are scrambled before they leave this device, so only your devices can read them.${y.passkey ? ' Do this once on each device, with Face ID, Touch ID or your screen lock.' : ''}</p>
+      ${note}${y.passkey && !y.byCode ? html`<button class="soft wide first" data-do="passkey-new" ${y.busy ? html`disabled` : ''}>Set up sync</button>
+      <p class="quiet first">Already set it up on another device?</p><button class="soft wide first" data-do="passkey-link" ${y.busy ? html`disabled` : ''}>Link this device</button>
+      <button class="line" data-do="by-code">Use a code instead</button>` : html`<button class="soft wide first" data-do="sync-start" ${y.busy ? html`disabled` : ''}>${y.passkey ? 'Start with a code' : 'Sync my devices'}</button>
       <label class="field"><span>Have a code?</span><input id="sync-code" value="${y.typed}" placeholder="Enter it here" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
-      ${y.typed.trim() && html`<button class="soft wide" data-do="sync-join" ${y.busy ? html`disabled` : ''}>Link this device</button>`}</section>`;
+      ${y.typed.trim() && html`<button class="soft wide" data-do="sync-join" ${y.busy ? html`disabled` : ''}>Link this device</button>`}`}</section>`;
   }
   return html`<section id="sync"><h2>Sync</h2><p role="status">${status()}</p>${note}
     ${y.show ? html`<div class="ask"><b>Your sync code</b><p class="code">${showCode(S.link.code)}</p><p class="quiet">On your other device, open Settings and enter this code. Keep a copy somewhere safe: anyone with it can read your diary, and it can’t be recovered if you lose it and all your devices.</p><div class="pair"><button class="soft" data-do="sync-copy">Copy it</button><button class="soft" data-do="sync-show">Hide it</button></div></div>`
       : html`<div class="pair"><button class="soft" data-do="sync-now" ${y.busy ? html`disabled` : ''}>Sync now</button><button class="soft" data-do="sync-show">Show my code</button></div>`}
+    ${y.passkey && !S.link.passkey && html`<button class="line" data-do="passkey-add" ${y.busy ? html`disabled` : ''}>Link my other devices without the code</button>`}
     ${S.confirm === 'sync' ? html`<div class="ask"><b>Stop syncing?</b><p class="quiet">Your titles stay on this device either way.</p><button class="soft wide first" data-do="sync-off">Stop on this device</button><button class="soft wide danger first" data-do="sync-erase">Stop everywhere and erase the synced copy</button><button class="text" data-do="confirm" data-v="">Keep syncing</button></div>`
       : html`<button class="line" data-do="confirm" data-v="sync">Stop syncing</button>`}</section>`;
 }

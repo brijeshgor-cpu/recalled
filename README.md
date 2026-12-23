@@ -41,6 +41,7 @@ The app looks for it at `SYNC_URL` in `src/config.ts`; leave that empty to turn 
 | `src/share.ts` | Recommendation text and picture |
 | `src/backup.ts` | JSON backup and restore, CSV export |
 | `src/sync.ts`, `src/code.ts` | Merging between devices, and the code and encryption |
+| `src/passkey.ts` | Keeps the sync code in a passkey, so other devices can fetch it with Face ID |
 | `cloudflare/` | The sync service: one Worker and one D1 database. It holds only unreadable records |
 | `src/views/` | The screens |
 | `src/app.ts` | Actions and navigation |

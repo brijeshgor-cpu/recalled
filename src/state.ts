@@ -18,7 +18,7 @@ export const S = {
   recKind: '' as '' | Kind, chosen: [] as string[], ratings: true, where: true, notes: false, image: '',
   year: String(new Date().getFullYear()), month: new Date().getMonth(),
   asking: '', confirm: '', reveal: false, many: '', manyKind: 'film' as Kind, restore: null as null | { add: Item[]; same: number }, message: '', backupText: '',
-  link: null as Link | null, sync: { busy: false, error: '', note: '', show: false, typed: '' },
+  link: null as Link | null, sync: { busy: false, error: '', note: '', show: false, typed: '', passkey: false, byCode: false },
   draft: emptyDraft()
 };
 /** The title, with its year when another title has the same name. */

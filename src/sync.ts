@@ -3,7 +3,7 @@ import { addPeople, sameKey, yearFor } from './library.js';
 import { type Keys, keysFrom } from './code.js';
 
 /** What this device knows about the synced copy. `seen` holds each title's server number and the `updated` it had there. */
-export interface Link { code: string; cursor: number; seen: Record<string, [seq: number, updated: number, gone?: 1]>; gone: Record<string, number>; at: number }
+export interface Link { code: string; cursor: number; seen: Record<string, [seq: number, updated: number, gone?: 1]>; gone: Record<string, number>; at: number; passkey?: 1 }
 export const newLink = (code: string): Link => ({ code, cursor: 0, seen: {}, gone: {}, at: 0 });
 
 export interface Host { url: string; link: Link; items: () => Item[]; apply: (put: Item[], drop: string[]) => Promise<void>; save: () => void; fetch?: typeof fetch }
