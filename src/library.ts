@@ -84,6 +84,31 @@ export function progressText(i: Item): string {
   return 'Started';
 }
 
+// ---- who recommended it
+
+/** The people in "Recommended by". Commas separate them. */
+export const people = (from: string): string[] => from.split(',').map((n) => n.trim()).filter(Boolean);
+const samePerson = (a: string, b: string): boolean => plain(a) === plain(b);
+export const saidBy = (from: string, name: string): boolean => people(from).some((n) => samePerson(n, name));
+/** Adds people without repeating anyone. */
+export function addPeople(from: string, more: string): string {
+  return people(more).reduce((all, n) => (saidBy(all, n) ? all : all ? `${all}, ${n}` : n), from);
+}
+
+export interface Person { name: string; items: Item[]; waiting: number; average: number | null }
+/** Everything other people recommended, grouped by who said it. The latest tip comes first. */
+export function byPerson(items: Item[]): Person[] {
+  const groups = new Map<string, { name: string; items: Item[] }>();
+  for (const i of [...items].sort((a, b) => b.created - a.created)) for (const n of people(addPeople('', i.from))) {
+    const k = plain(n) || n, g = groups.get(k);
+    if (g) g.items.push(i); else groups.set(k, { name: n, items: [i] });
+  }
+  return [...groups.values()].map((g) => {
+    const rated = g.items.filter((i) => i.status === 'done' && i.rating !== null), waiting = g.items.filter((i) => i.status === 'want');
+    return { name: g.name, items: [...waiting, ...g.items.filter((i) => i.status !== 'want')], waiting: waiting.length, average: rated.length ? Math.round((rated.reduce((a, i) => a + i.rating!, 0) / rated.length) * 10) / 10 : null };
+  });
+}
+
 // ---- search
 
 function near(a: string, b: string): boolean {

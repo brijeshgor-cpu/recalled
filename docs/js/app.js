@@ -5,12 +5,13 @@ import { longDate, pickedDate, today } from './dates.js';
 import { readBackup, toBackup, toCsv } from './backup.js';
 import { shareImage, shareText } from './share.js';
 import { yearOf } from './insights.js';
+import { VERSION } from './version.js';
 import { esc, fill, html, icon } from './ui.js';
 import { emptyDraft, find, named, S } from './state.js';
 import { home, results } from './views/home.js';
 import { item } from './views/item.js';
-import { add, sameNote, yearNote } from './views/add.js';
-import { chosen, many, options, recommend, wishlist, wishPool, year } from './views/pages.js';
+import { add, canSave, sameNote, yearNote } from './views/add.js';
+import { chosen, many, options, recommend, tips, wishlist, wishPool, year } from './views/pages.js';
 const $ = (q) => document.querySelector(q);
 const view = $('#view'), sheet = $('#add'), toastBox = $('#toast'), lists = $('#lists');
 /** True inside the hosted preview, which blocks downloads. */
@@ -27,12 +28,12 @@ function draw() {
     const same = r === shown, focus = same ? document.activeElement : null;
     const key = focus instanceof HTMLElement && view.contains(focus) ? (focus.id ? '#' + focus.id : focus.dataset.do ? `[data-do="${focus.dataset.do}"]${focus.dataset.v !== undefined ? `[data-v="${CSS.escape(focus.dataset.v)}"]` : ''}${focus.dataset.id ? `[data-id="${focus.dataset.id}"]` : ''}` : '') : '';
     const sideways = same ? [...view.querySelectorAll('.tabs')].map((t) => t.scrollLeft) : [];
-    view.innerHTML = String(i ? item(i) : r === 'wishlist' ? wishlist() : r === 'recommend' ? recommend() : r === 'year' ? year() : r === 'many' ? many() : r === 'options' ? options() : home());
+    view.innerHTML = String(i ? item(i) : r === 'wishlist' ? wishlist() : r === 'tips' ? tips() : r === 'recommend' ? recommend() : r === 'year' ? year() : r === 'many' ? many() : r === 'options' ? options() : home()) + `<p class="version">Recalled ${VERSION}</p>`;
     view.querySelectorAll('.tabs').forEach((t, n) => { t.scrollLeft = sideways[n] ?? 0; });
-    const tab = ['wishlist', 'recommend', 'year'].includes(r) ? r : 'home';
+    const tab = r === 'recommend' ? 'year' : ['wishlist', 'tips', 'year'].includes(r) ? r : 'home';
     document.querySelectorAll('#nav a').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));
     document.title = i ? `${i.title}, Recalled` : 'Recalled';
-    const uniq = (k, f = () => true, base = []) => [...new Set([...base, ...S.items.filter(f).map((x) => x[k])])].filter(Boolean).slice(0, 60).map((v) => `<option value="${esc(v)}">`).join('');
+    const uniq = (k, f = () => true, base = []) => [...new Set([...base, ...S.items.filter(f).flatMap((x) => (k === 'from' ? L.people(x.from) : x[k]))])].filter(Boolean).slice(0, 60).map((v) => `<option value="${esc(v)}">`).join('');
     lists.innerHTML = `<datalist id="places">${uniq('where', (x) => x.kind !== 'book', ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4', 'Cinema'])}</datalist><datalist id="formats">${uniq('where', (x) => x.kind === 'book', ['Paper', 'Kindle', 'Audiobook', 'E-book'])}</datalist><datalist id="people">${uniq('from')}</datalist>`;
     view.querySelectorAll('textarea').forEach(grow);
     tint();
@@ -109,15 +110,15 @@ function closeSheet(keep = false) { S.draft = keep ? { ...S.draft, open: false }
     sheet.close(); tint(); }
 function when(v, date = '') { const t = today(); return v === 'today' ? t : v === 'month' ? t.slice(0, 7) : v === 'year' ? t.slice(0, 4) : v === 'pick' ? cleanDate(date) : ''; }
 function saveNew() {
-    const d = S.draft, { title, year, same: before, ready } = L.decide(S.items, d);
-    if (!ready)
+    const d = S.draft, { title, year, same: before, } = L.decide(S.items, d);
+    if (!canSave())
         return;
     const date = when(d.when, d.date);
     const extra = { by: d.by, where: d.where, from: d.from, note: d.note };
     let next, text;
     if (before) {
         // Already here: keep one record and add to it. Nothing you wrote before is replaced.
-        const merged = { ...before, year: L.yearFor(before) || year, by: before.by || extra.by, where: before.where || extra.where, from: before.from || extra.from, note: [before.note, extra.note].filter(Boolean).join('\n'), recommend: before.recommend || d.recommend };
+        const merged = { ...before, year: L.yearFor(before) || year, by: before.by || extra.by, where: before.where || extra.where, from: L.addPeople(before.from, extra.from), note: [before.note, extra.note].filter(Boolean).join('\n'), recommend: before.recommend || d.recommend };
         if (d.status === 'done') {
             next = L.finish(merged, date, d.rating ?? before.rating);
             text = before.finishes.length ? `Added another date to ${before.title}` : `${before.title} finished`;
@@ -128,13 +129,13 @@ function saveNew() {
         }
         else {
             next = merged;
-            text = `${before.title} was already here`;
+            text = d.tip ? `${d.from.trim()} added to ${before.title}` : `${before.title} was already here`;
         }
     }
     else {
         const base = makeItem({ ...extra, kind: d.kind, title: title.replace(/\s+/g, ' '), year, status: d.status, rating: d.status === 'want' ? null : d.rating, recommend: d.recommend });
         next = d.status === 'done' ? { ...L.finish(base, date), page: 0 } : base;
-        text = d.status === 'want' ? 'Added to your wishlist' : 'Saved';
+        text = d.tip ? 'Saved, and added to your wishlist' : d.status === 'want' ? 'Added to your wishlist' : 'Saved';
     }
     closeSheet();
     S.searching = false;
@@ -142,8 +143,10 @@ function saveNew() {
     S.chip = '';
     if (S.kind && S.kind !== next.kind)
         S.kind = '';
+    if (S.tipKind && S.tipKind !== next.kind)
+        S.tipKind = '';
     put(next, false);
-    const to = d.status === 'want' ? 'wishlist' : 'home';
+    const to = d.tip ? 'tips' : d.status === 'want' ? 'wishlist' : 'home';
     places[to] = 0;
     if (route() !== to)
         go(to);
@@ -243,6 +246,9 @@ const current = () => find(openId());
 const actions = {
     add: (v) => openSheet({ status: 'done', ...(v ? { kind: v } : {}) }),
     'add-want': () => openSheet({ status: 'want' }),
+    'add-tip': () => openSheet({ status: 'want', tip: true, ...(S.tipKind ? { kind: S.tipKind } : {}) }),
+    'd-who': (v) => { const d = S.draft; d.from = L.saidBy(d.from, v) ? L.people(d.from).filter((n) => !L.saidBy(v, n)).join(', ') : L.addPeople(d.from, v); drawSheet(); },
+    'tip-kind': (v) => { S.tipKind = v; draw(); },
     'add-this': () => { S.draft.open = false; openSheet({ title: S.query.trim() }); },
     'close-add': () => closeSheet(),
     'open-same': (_, id) => { closeSheet(); go('item-' + id); },
@@ -357,7 +363,7 @@ document.addEventListener('input', (e) => {
         t.style.setProperty('--f', fill(+t.value, +t.min, +t.max));
     const set = (id, v) => { const o = document.getElementById(id); if (o)
         o.textContent = v; };
-    const ready = () => { $('#d-save').disabled = !L.decide(S.items, d).ready; };
+    const ready = () => { $('#d-save').disabled = !canSave(); };
     if (t.id === 'q') {
         S.query = t.value;
         S.shown = 90;
@@ -400,8 +406,12 @@ document.addEventListener('input', (e) => {
         go.hidden = !t.value;
         go.textContent = `Finished ${longDate(t.value)}`;
     }
-    else if (/^d-(by|where|from|note)$/.test(t.id))
+    else if (/^d-(by|where|from|note)$/.test(t.id)) {
         d[t.id.slice(2)] = t.value;
+        ready();
+        if (t.id === 'd-from')
+            sheet.querySelectorAll('[data-do="d-who"]').forEach((b) => b.setAttribute('aria-pressed', String(L.saidBy(d.from, b.dataset.v))));
+    }
     if (t.id.startsWith('d-'))
         saveDraft();
 });
@@ -470,7 +480,7 @@ function theme() { const t = store.setting('theme'); if (t === 'light' || t === 
     document.documentElement.dataset.theme = t;
 else if (t === 'system')
     delete document.documentElement.dataset.theme; }
-$('#nav').innerHTML = String(html `<a href="#home" aria-label="Home">${icon('home')}</a><a href="#wishlist" aria-label="Wishlist">${icon('wish')}</a><button data-do="add" aria-label="Add a title">${icon('plus')}</button><a href="#recommend" aria-label="Recommend">${icon('send')}</a><a href="#year" aria-label="Your year">${icon('year')}</a>`);
+$('#nav').innerHTML = String(html `<a href="#home" aria-label="Home">${icon('home')}</a><a href="#wishlist" aria-label="Wishlist">${icon('wish')}</a><button data-do="add" aria-label="Add a title">${icon('plus')}</button><a href="#tips" aria-label="Recommended to me">${icon('tips')}</a><a href="#year" aria-label="Your year">${icon('year')}</a>`);
 theme();
 S.items = (await store.load()).sort((a, b) => b.created - a.created);
 // Versions before 0.2.1 could fill the app with made-up titles. Clear any that are left.

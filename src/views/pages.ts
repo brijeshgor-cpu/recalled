@@ -1,5 +1,5 @@
-import { type Item, KIND_NAME, KIND_PLURAL, KINDS } from '../model.js';
-import { byRating, select } from '../library.js';
+import { type Item, KIND_NAME, KIND_PLURAL, KINDS, statusName } from '../model.js';
+import { byPerson, byRating, select } from '../library.js';
 import { yearOf, years } from '../insights.js';
 import { detail } from '../share.js';
 import { monthName } from '../dates.js';
@@ -20,11 +20,21 @@ export function wishlist(): Safe {
       : html`<div class="empty"><b>Nothing waiting</b><p>Save things people tell you about.</p><button class="soft" data-do="add-want">Add to wishlist</button></div>`}`;
 }
 
+/** What other people told you to watch or read. The same records as everywhere else, grouped by who said it. */
+export function tips(): Safe {
+  const all = byPerson(select(S.items, { kind: S.tipKind || undefined }));
+  const sum = (p: (typeof all)[number]): string => [p.waiting ? `${p.waiting} waiting` : '', p.average !== null ? `you rate their tips ${p.average} on average` : ''].filter(Boolean).join(', ');
+  const side = (i: Item): string => (i.status === 'want' ? i.note.split('\n')[0]!.slice(0, 60) || 'waiting' : statusName(i.status, i.kind).toLowerCase());
+  return html`<header class="top"><h1>Recommended to me</h1></header>${kindTabs('tip-kind', S.tipKind)}
+    ${all.length ? html`<button class="main wide tipadd" data-do="add-tip">Add a recommendation</button>${all.map((p) => html`<section class="person"><h2>${p.name}</h2><p class="quiet">${sum(p)}</p><div class="list">${p.items.map((i) => entry(i, side(i)))}</div></section>`)}`
+      : html`<div class="empty"><b>${S.tipKind ? 'None of these yet' : 'Has someone told you about something good?'}</b><p>Note it here with their name, so you remember who to thank.</p><button class="main" data-do="add-tip">Add a recommendation</button></div>`}`;
+}
+
 export const chosen = (): Item[] => S.chosen.map(find).filter((i): i is Item => !!i);
 export function recommend(): Safe {
   const pool = select(S.items, { kind: S.recKind || undefined }).filter((i) => i.status !== 'want' && (i.recommend || (i.rating ?? 0) >= 8)).sort((a, b) => Number(b.recommend) - Number(a.recommend) || byRating(a, b));
   const list = chosen(), o = { ratings: S.ratings, where: S.where, notes: S.notes };
-  return html`<header class="top"><h1>What should I recommend?</h1></header>${kindTabs('rec-kind', S.recKind)}
+  return html`<header class="top detail"><button class="ico" data-do="back" aria-label="Back">${icon('back')}</button></header><h1 class="pagehead">What should I recommend?</h1>${kindTabs('rec-kind', S.recKind)}
     ${pool.length ? html`<div class="list">${pool.slice(0, 100).map((i) => { const on = S.chosen.includes(i.id); return html`<button class="entry k-${i.kind}" data-do="choose" data-id="${i.id}" aria-pressed="${on}"><i class="tick">${on && icon('check')}</i><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</button>`; })}</div>`
       : html`<div class="empty"><b>Nothing to pass on yet</b><p>Titles you rate 8 or more, or mark as recommended, appear here.</p></div>`}
     ${list.length > 0 && html`<section class="share"><h2>Your list</h2><div class="card"><h3>My recommendations</h3><ol>${list.map((i) => html`<li class="on-k k-${i.kind}"><span><b>${named(i)}</b>${detail(i, o) && html`<span>${detail(i, o)}</span>`}</span>${S.ratings && i.rating && html`<b>${i.rating}</b>`}</li>`)}</ol></div>
@@ -49,7 +59,8 @@ export function year(): Safe {
     ${total ? html`<section><div class="months">${y.months.map((v, i) => html`<button data-do="month" data-v="${i}" aria-pressed="${i === S.month}" aria-label="${monthName(i)}: ${v} finished"><span class="col" style="height:${(v / max) * 100}%">${KINDS.map((k) => y.split[k][i]! > 0 && html`<i class="k-${k}" style="flex:${y.split[k][i]}"></i>`)}</span><span>${monthName(i)[0]}</span></button>`)}</div><p class="quiet">${monthName(S.month)}: ${n || 'nothing'} finished${y.noMonth ? `. ${y.noMonth} more this year with no month.` : ''}</p></section>
       ${y.best.length > 0 && html`<section><h2>Your favourites</h2><div class="list">${y.best.slice(0, 5).map((i) => entry(i))}</div></section>`}
       ${facts.length > 0 && html`<section><dl class="facts">${facts.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>${y.pages > 0 && missing > 0 && html`<p class="quiet">Pages leave out ${missing} ${missing === 1 ? 'book' : 'books'} with no page count.</p>`}</section>`}
-      ${y.best.length > 0 && html`<section>${shareButtons('year')}</section>`}` : html`<div class="empty"><b>Nothing dated ${S.year} yet</b><p>Finish something and your year starts to fill in.</p></div>`}`;
+      ${y.best.length > 0 && html`<section>${shareButtons('year')}</section>`}` : html`<div class="empty"><b>Nothing dated ${S.year} yet</b><p>Finish something and your year starts to fill in.</p></div>`}
+    <section><a class="line" href="#recommend">Share a list of my recommendations</a></section>`;
 }
 
 export function many(): Safe {
@@ -72,5 +83,5 @@ export function options(): Safe {
       <p class="quiet" role="status">${S.message}</p>
       <a class="line" href="#many">Add several titles</a><button class="line" data-do="csv" ${mine ? '' : html`disabled`}>Export a spreadsheet (CSV)</button></section>
     <section>${S.confirm === 'all' ? html`<div class="ask"><b>Delete everything?</b><p class="quiet">This can’t be undone without a backup.</p><div class="pair"><button class="soft danger" data-do="delete-all">Delete everything</button><button class="soft" data-do="confirm" data-v="">Cancel</button></div></div>` : html`<button class="line danger" data-do="confirm" data-v="all">Delete everything</button>`}</section>
-    <p class="quiet">Recalled 0.2.2. Nothing you enter leaves this device unless you share it.</p>`;
+    <p class="quiet">Nothing you enter leaves this device unless you share it.</p>`;
 }

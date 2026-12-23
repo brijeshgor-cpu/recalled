@@ -29,7 +29,7 @@ Everything worth remembering. A private diary of the films, TV and books you enj
 | File | Does |
 | --- | --- |
 | `src/model.ts` | What a title is, and making any input safe |
-| `src/library.ts` | Finishing, episodes, telling same-name titles apart, search, filters, timeline, adding many |
+| `src/library.ts` | Finishing, episodes, telling same-name titles apart, search, filters, timeline, who recommended what, adding many |
 | `src/store.ts` | IndexedDB, schema version 1 |
 | `src/insights.ts` | Year totals |
 | `src/share.ts` | Recommendation text and picture |

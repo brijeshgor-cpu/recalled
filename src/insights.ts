@@ -1,5 +1,5 @@
 import { type Finish, type Item, type Kind } from './model.js';
-import { byRating } from './library.js';
+import { byRating, people as names } from './library.js';
 
 export interface Year {
   year: string; counts: Record<Kind, number>; months: number[]; split: Record<Kind, number[]>; noMonth: number;
@@ -37,7 +37,7 @@ export function yearOf(items: Item[], year: string): Year {
       if (i.kind === 'book' && i.pages) { pages += i.pages; pagesKnown++; }
       if (i.where) places.set(i.where, (places.get(i.where) ?? 0) + 1);
     }
-    if (i.from) people.set(i.from, (people.get(i.from) ?? 0) + 1);
+    for (const n of names(i.from)) people.set(n, (people.get(n) ?? 0) + 1);
   }
   const best = seen.filter((i) => i.rating !== null).sort(byRating);
   const top: Partial<Record<Kind, Item>> = {};

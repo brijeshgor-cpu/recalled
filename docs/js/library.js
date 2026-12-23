@@ -90,6 +90,31 @@ export function progressText(i) {
         return `${bookPercent(i)}% read`;
     return 'Started';
 }
+// ---- who recommended it
+/** The people in "Recommended by". Commas separate them. */
+export const people = (from) => from.split(',').map((n) => n.trim()).filter(Boolean);
+const samePerson = (a, b) => plain(a) === plain(b);
+export const saidBy = (from, name) => people(from).some((n) => samePerson(n, name));
+/** Adds people without repeating anyone. */
+export function addPeople(from, more) {
+    return people(more).reduce((all, n) => (saidBy(all, n) ? all : all ? `${all}, ${n}` : n), from);
+}
+/** Everything other people recommended, grouped by who said it. The latest tip comes first. */
+export function byPerson(items) {
+    const groups = new Map();
+    for (const i of [...items].sort((a, b) => b.created - a.created))
+        for (const n of people(addPeople('', i.from))) {
+            const k = plain(n) || n, g = groups.get(k);
+            if (g)
+                g.items.push(i);
+            else
+                groups.set(k, { name: n, items: [i] });
+        }
+    return [...groups.values()].map((g) => {
+        const rated = g.items.filter((i) => i.status === 'done' && i.rating !== null), waiting = g.items.filter((i) => i.status === 'want');
+        return { name: g.name, items: [...waiting, ...g.items.filter((i) => i.status !== 'want')], waiting: waiting.length, average: rated.length ? Math.round((rated.reduce((a, i) => a + i.rating, 0) / rated.length) * 10) / 10 : null };
+    });
+}
 // ---- search
 function near(a, b) {
     // One wrong, missing or extra letter, for words of five letters or more.

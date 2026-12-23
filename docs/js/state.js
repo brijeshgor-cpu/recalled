@@ -1,9 +1,10 @@
 import { yearFor } from './library.js';
-export const emptyDraft = (kind = 'film') => ({ open: false, title: '', match: '', year: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false });
+export const emptyDraft = (kind = 'film') => ({ open: false, title: '', match: '', year: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false, tip: false });
 export const S = {
     items: [], twins: new Set(),
     kind: '', query: '', searching: false, chip: '', shown: 90,
     wishKind: '', pick: '',
+    tipKind: '',
     recKind: '', chosen: [], ratings: true, where: true, notes: false, image: '',
     year: String(new Date().getFullYear()), month: new Date().getMonth(),
     asking: '', confirm: '', reveal: false, many: '', manyKind: 'film', restore: null, message: '', backupText: '',

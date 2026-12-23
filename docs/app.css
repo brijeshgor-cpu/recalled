@@ -143,6 +143,7 @@ textarea.boxed { background: var(--fill); border-radius: 16px; padding: 16px 18p
 .item > .text.danger { margin-top: 24px; }
 
 /* wishlist, recommend, year */
+.tipadd { margin-top: 18px; } .person h2 { margin-bottom: 0; font-size: 26px; overflow-wrap: anywhere; } .person .list { margin-top: 6px; } .who .chips { margin: 10px 0 4px; } .why { margin-top: 8px; } .empty .main { display: inline-flex; margin-top: 4px; }
 #view .panel { margin-top: 18px; } .panel .row + .row { margin-top: 20px; } .panel .row .big { font-size: 40px; font-weight: 800; letter-spacing: -.055em; line-height: 1; margin-bottom: 6px; } .panel .row { gap: 14px; }
 .panel .row > .main { flex: 1; }
 .card { margin: 0 -10px 12px; } .card h3 { margin: 0 10px 14px; font-size: 34px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
@@ -165,6 +166,7 @@ textarea.boxed { background: var(--fill); border-radius: 16px; padding: 16px 18p
 .bigtype { font-size: 42px; font-weight: 800; letter-spacing: -.055em; line-height: 1.04; overflow: hidden; }
 .sheet > .tabs { margin-block: -8px; } .sheet div > .tabs { margin-top: 8px; }
 #same .chips { margin-top: 10px; }
+.version { margin-top: 40px; text-align: center; font-size: 13px; color: var(--quiet); }
 .tip { margin-bottom: 28px; font-size: 15px; line-height: 1.45; color: var(--quiet); } .tip b { color: var(--ink); }
 
 @media (min-width: 700px) {

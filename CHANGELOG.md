@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0, 23 December 2026
+- New "Recommended to me" tab: note what people tell you to watch or read, grouped by person, with what you made of it. Tips are in your wishlist too.
+- One title can be recommended by several people. Separate names with commas.
+- The version number shows at the bottom of every page.
+- Sharing your own recommendations has moved to a link in "Your year".
+
 ## 0.2.2, 23 December 2026
 - Tapping Date opens the calendar straight away, when adding a title and when finishing one. The separate Day row is gone.
 - An unfinished or cancelled date no longer saves as "date not known".

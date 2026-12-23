@@ -1,4 +1,4 @@
-import { byRating } from './library.js';
+import { byRating, people as names } from './library.js';
 export function years(items, now = new Date().getFullYear()) {
     const s = new Set([String(now)]);
     for (const i of items)
@@ -46,8 +46,8 @@ export function yearOf(items, year) {
             if (i.where)
                 places.set(i.where, (places.get(i.where) ?? 0) + 1);
         }
-        if (i.from)
-            people.set(i.from, (people.get(i.from) ?? 0) + 1);
+        for (const n of names(i.from))
+            people.set(n, (people.get(n) ?? 0) + 1);
     }
     const best = seen.filter((i) => i.rating !== null).sort(byRating);
     const top = {};
