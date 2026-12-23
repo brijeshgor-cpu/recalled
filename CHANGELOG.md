@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1, 23 December 2026
+- Watched on (Format for books) is now on the main add screen, for recommendations too.
+
 ## 0.6.0, 23 December 2026
 - New look. What you're watching, and your wishlist, are stacks of cards. Tick off episodes on the card, see the day you finished things, and rate with ten big blocks.
 - An Update button appears when a new version is ready. The app now looks for one each time you come back to it.

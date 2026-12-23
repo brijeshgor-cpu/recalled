@@ -34,13 +34,13 @@ export function add() {
     <div class="sheet"><label class="sr" for="d-title">Title</label><textarea id="d-title" class="bigtype" rows="1" enterkeyhint="done" placeholder="${d.tip ? 'What did they recommend?' : 'What did you watch or read?'}">${d.title}</textarea>
     <div id="same">${sameNote()}</div>
     ${tabs('d-kind', 'Type', KINDS.map((k) => [k, KIND_NAME[k]]), d.kind)}
-    ${d.tip ? tipFields() : html `<div class="chips" role="group" aria-label="Status">${['done', 'now', 'want'].map((s) => html `<button type="button" data-do="d-status" data-v="${s}" aria-pressed="${s === d.status}">${statusName(s, d.kind)}</button>`)}</div>
+    ${d.tip ? html `${tipFields()}<div><label class="field"><span>${book ? 'Format' : 'Watched on'}</span><input id="d-where" value="${d.where}" placeholder="Add" data-ideas="where"></label></div>` : html `<div class="chips" role="group" aria-label="Status">${['done', 'now', 'want'].map((s) => html `<button type="button" data-do="d-status" data-v="${s}" aria-pressed="${s === d.status}">${statusName(s, d.kind)}</button>`)}</div>
     ${d.status === 'done' && html `<div><b>When</b>${whenTabs('d-when', 'd-date', [['today', 'Today'], ['month', 'This month'], ['none', 'Not sure']], d.when, d.date)}
       <label class="field" id="d-year-row" ${d.when === 'pick' ? '' : html `hidden`}><span>Or just a year</span><input id="d-year" inputmode="numeric" maxlength="4" placeholder="Add" value="${d.date.length === 4 ? d.date : ''}"></label></div>`}
     ${d.status !== 'want' && html `<div><div class="between"><b>Rating</b><span class="quiet" id="d-r-out">${d.rating ? `${d.rating}, ${ratingWord(d.rating).toLowerCase()}` : 'Optional'}</span></div>${rate('d-rating', d.rating)}</div>`}
+    <div><label class="field"><span>${book ? 'Format' : 'Watched on'}</span><input id="d-where" value="${d.where}" placeholder="Add" data-ideas="where"></label></div>
     ${d.more ? html `<div class="fields">
       <label class="field"><span>${book ? 'Author' : 'Director or cast'}</span><input id="d-by" value="${d.by}" placeholder="Add"></label>
-      <label class="field"><span>${book ? 'Format' : 'Watched on'}</span><input id="d-where" value="${d.where}" placeholder="Add" data-ideas="where"></label>
       <label class="field"><span>Recommended by</span><input id="d-from" value="${d.from}" placeholder="Add" data-ideas="from"></label>
       <textarea id="d-note" rows="2" placeholder="Notes" aria-label="Notes">${d.note}</textarea>
       ${d.status !== 'want' && toggle('d-recommend', '', 'I’d recommend it', d.recommend)}</div>` : html `<button type="button" class="text left" data-do="d-more">Add a note or details</button>`}`}

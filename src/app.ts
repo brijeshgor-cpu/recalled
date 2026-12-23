@@ -353,7 +353,7 @@ const actions: Record<string, Act> = {
     await saving; location.reload();
   })(),
   'save-new': () => saveNew(),
-  'd-kind': (v) => { S.draft.kind = v as Kind; S.draft.match = S.draft.year = ''; drawSheet(); },
+  'd-kind': (v) => { if ((v === 'book') !== (S.draft.kind === 'book')) S.draft.where = ''; S.draft.kind = v as Kind; S.draft.match = S.draft.year = ''; drawSheet(); },
   'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new') $('#d-made')?.focus(); },
   'd-status': (v) => { S.draft.status = v as Draft['status']; drawSheet(); },
   'd-when': (v) => { S.draft.when = v as Draft['when']; S.draft.date = ''; drawSheet(); },
