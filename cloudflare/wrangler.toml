@@ -1,0 +1,8 @@
+name = "recalled-sync"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "recalled-sync"
+database_id = "SET-THIS"
