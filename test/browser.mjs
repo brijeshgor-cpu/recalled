@@ -7,7 +7,8 @@ import { sample } from './sample.mjs';
 import { toBackup } from '../docs/js/backup.js';
 const { chromium } = createRequire(process.env.PW ?? import.meta.url)('playwright');
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
-const server = createServer(async (q, r) => { const p = q.url.split('?')[0].replace(/\/$/, '/index.html'); try { const b = await readFile('docs' + p); r.writeHead(200, { 'content-type': types[p.split('.').pop()] ?? 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
+let newer = ''; // stands in for a new release
+const server = createServer(async (q, r) => { const p = q.url.split('?')[0].replace(/\/$/, '/index.html'); try { let b = await readFile('docs' + p); if (p === '/sw.js') b = b + newer; r.writeHead(200, { 'content-type': types[p.split('.').pop()] ?? 'text/plain' }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -88,6 +89,11 @@ let backup;
 await step('saves a backup file', async () => { await p.goto(url + '#options'); await has('Settings'); const [d] = await Promise.all([p.waitForEvent('download'), act('backup')]); backup = await readFile(await d.path(), 'utf8'); assert.ok(JSON.parse(backup).items.length >= 7); await has('Backed up today'); });
 await step('restores it after deleting everything', async () => { const n = JSON.parse(backup).items.length; await act('confirm', 'all'); await act('delete-all'); await has('What did you last watch'); await p.goto(url + '#options'); await p.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await has(`${n} new titles`); await act('restore'); await has(`${n} added`); await p.setInputFiles('#file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') }); await has('isn’t a Recalled backup'); });
 await step('works offline', async () => { await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(400); await ctx.setOffline(true); await p.goto(url); await has('Slow Horses'); await ctx.setOffline(false); });
+await step('offers an update as soon as there is one, and keeps what you were typing', async () => {
+  await p.goto(url + '#home'); await p.reload(); await card('Slow Horses'); assert.ok(await p.locator('#update').isHidden());
+  const back = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await back(); await p.waitForTimeout(400); assert.ok(await p.locator('#update').isHidden(), 'no offer when nothing is new');
+  newer = '\n// newer'; await back(); await p.locator('#update').waitFor(); await shot('1f-update', false);
+  await p.fill('#f-note', 'Half a thought'); await Promise.all([p.waitForEvent('load'), act('update')]); await p.locator('#f-note').waitFor(); assert.equal(await p.inputValue('#f-note'), 'Half a thought'); assert.ok(await p.locator('#update').isHidden()); await act('back'); });
 await step('an unfinished add survives a reload', async () => { await act('add'); await title().fill('Half typed'); await p.reload(); assert.equal(await title().inputValue(), 'Half typed'); await act('close-add'); });
 await step('a full library looks right and shares', async () => {
   await p.goto(url + '#options'); await act('confirm', 'all'); await act('delete-all'); await has('What did you last watch'); await p.goto(url + '#options'); await p.setInputFiles('#file', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(toBackup(sample())) }); await act('restore'); await nav('home'); await has('Slow Horses'); await shot('2-home'); await p.locator('#nav').waitFor();

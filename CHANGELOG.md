@@ -2,6 +2,7 @@
 
 ## 0.6.0, 23 December 2026
 - New look. What you're watching, and your wishlist, are stacks of cards. Tick off episodes on the card, see the day you finished things, and rate with ten big blocks.
+- An Update button appears when a new version is ready. The app now looks for one each time you come back to it.
 - Fixed: the choices for Watched on couldn't be picked on an iPhone. Recommended by and Tags have choices to tap as well.
 
 ## 0.5.0, 23 December 2026

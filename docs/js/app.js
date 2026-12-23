@@ -144,7 +144,8 @@ function toast(text, back = null) {
 // Other open tabs reload when this one saves, so none of them works from an old copy.
 const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('recalled') : null;
 async function saved(p) { await safely(p.then(() => tabs?.postMessage(0))); queueSync(); }
-async function safely(p) { try {
+let saving = Promise.resolve();
+async function safely(p) { saving = Promise.allSettled([saving, p]); try {
     await p;
 }
 catch {
@@ -571,6 +572,11 @@ const actions = {
     'sync-copy': () => void copy(showCode(S.link.code), 'Copied. Keep it somewhere safe.'),
     'sync-off': () => { S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; S.sync.note = 'This device has stopped syncing.'; draw(); },
     'sync-erase': () => void setSync(async () => { await call({ url: SYNC_URL }, await keysFrom(S.link.code), 'erase'); const key = S.link.passkey; S.link = null; saveLink(null); S.confirm = ''; S.sync.show = false; return `Syncing has stopped and the synced copy is erased.${key ? ' You can delete the Recalled passkey in your device’s passwords.' : ''}`; }),
+    update: () => void (async () => {
+        document.activeElement?.blur(); // a note being typed saves as you leave it
+        await saving;
+        location.reload();
+    })(),
     'save-new': () => saveNew(),
     'd-kind': (v) => { S.draft.kind = v; S.draft.match = S.draft.year = ''; drawSheet(); },
     'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new')
@@ -766,5 +772,17 @@ try {
     }
 }
 catch { /* no draft to bring back */ }
-if (!preview && 'serviceWorker' in navigator && location.protocol.startsWith('http'))
-    void navigator.serviceWorker.register('sw.js').catch(() => undefined);
+if (!preview && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // A new version takes over in the background. This page is still the old one until it reloads, so offer that.
+    const sw = navigator.serviceWorker;
+    let had = !!sw.controller;
+    sw.addEventListener('controllerchange', () => { if (had)
+        $('#update').hidden = false; had = true; });
+    void sw.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+        const look = () => { if (!document.hidden)
+            void r.update().catch(() => undefined); };
+        document.addEventListener('visibilitychange', look);
+        window.addEventListener('online', look);
+        setInterval(look, 9e5);
+    }).catch(() => undefined);
+}

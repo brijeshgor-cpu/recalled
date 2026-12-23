@@ -7,7 +7,7 @@ const files = readdirSync('docs', { recursive: true, withFileTypes: true }).filt
 const h = createHash('sha256'); for (const f of files) h.update(readFileSync('docs/' + f));
 writeFileSync('docs/sw.js', `const CACHE = 'recalled-${h.digest('hex').slice(0, 10)}';
 const FILES = ${JSON.stringify(['./', ...files])};
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f + '?v=' + CACHE, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('recalled-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

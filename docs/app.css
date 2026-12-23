@@ -161,6 +161,7 @@ textarea.boxed { background: var(--fill); border-radius: 16px; padding: 16px 18p
 #nav [aria-current] { flex: 0 0 auto; padding: 0 15px; background: var(--ink); color: var(--bg); } #nav [aria-current] span { position: static; width: auto; height: auto; clip-path: none; }
 #nav button { flex: none; width: 62px; height: 62px; border-radius: 31px; display: grid; place-items: center; background: var(--ink); color: var(--bg); box-shadow: 0 6px 26px rgb(20 18 26 / .2); } #nav button .i { width: 26px; height: 26px; stroke-width: 2.6; }
 #toast { position: fixed; z-index: 6; left: 50%; bottom: calc(94px + var(--safe-b)); translate: -50% 12px; display: flex; align-items: center; gap: 18px; max-width: calc(100vw - 32px); min-height: 48px; padding: 0 20px; border-radius: 24px; background: var(--ink); color: var(--bg); font-size: 15px; opacity: 0; visibility: hidden; transition: opacity .18s, translate .18s, visibility .18s; } #toast.on { opacity: 1; visibility: visible; translate: -50% 0; } #toast button { font-weight: 600; min-height: 48px; }
+#update { position: fixed; z-index: 5; left: 50%; bottom: calc(92px + var(--safe-b)); translate: -50% 0; display: flex; align-items: center; gap: 14px; padding: 5px 5px 5px 20px; border-radius: 27px; white-space: nowrap; font-size: 15px; font-weight: 600; background: var(--ink); color: var(--bg); box-shadow: 0 6px 26px rgb(20 18 26 / .3); } #update button { height: 44px; padding: 0 20px; border-radius: 22px; font-weight: 700; background: var(--bg); color: var(--ink); }
 #add { width: 100%; max-width: 560px; height: 100%; max-height: none; margin: 0 auto; border: 0; padding: calc(10px + var(--safe-t)) 24px calc(24px + var(--safe-b)); background: var(--k); color: var(--ok); overflow-y: auto; } #add::backdrop { background: #000; } #add[open] { animation: rise .24s cubic-bezier(.2, .8, .2, 1); } @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 #add .top { margin-left: -13px; }
 .sheet { display: grid; gap: 22px; padding-top: 14px; } .sheet > * { min-width: 0; } #same:empty { display: none; } #same { margin-top: -14px; }
@@ -177,6 +178,6 @@ textarea.boxed { background: var(--fill); border-radius: 16px; padding: 16px 18p
 }
 @media (min-width: 1000px) {
   body { padding-left: 88px; } #view { max-width: 680px; padding-bottom: 80px; }
-  #nav { left: 20px; top: 50%; bottom: auto; translate: 0 -50%; flex-direction: column; width: 62px; } #nav div { flex-direction: column; } #nav a, #nav [aria-current] { flex: none; padding: 0; } #nav [aria-current] span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } #toast { bottom: 32px; }
+  #nav { left: 20px; top: 50%; bottom: auto; translate: 0 -50%; flex-direction: column; width: 62px; } #nav div { flex-direction: column; } #nav a, #nav [aria-current] { flex: none; padding: 0; } #nav [aria-current] span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } #toast, #update { bottom: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
