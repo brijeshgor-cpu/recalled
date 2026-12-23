@@ -1,4 +1,5 @@
 import { KIND_NAME } from './model.js';
+import { named } from './state.js';
 export class Safe {
     s;
     constructor(s) {
@@ -21,16 +22,16 @@ export const star = new Safe('<svg class="star" viewBox="0 0 24 24" aria-hidden=
 export const score = (r) => (r ? html `<span class="score"><span class="sr">Rated </span>${r}${star}</span>` : '');
 /** A row of plain text choices. */
 export function tabs(name, label, opts, on) {
-    return html `<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html `<button data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
+    return html `<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html `<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
 }
 /** One title in a list: its name, a line about it, and your rating. */
 export function entry(i, side = '') {
-    return html `<a class="entry" href="#item-${i.id}"><span class="grow"><b>${i.title}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
+    return html `<a class="entry" href="#item-${i.id}"><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
 }
 export function slider(id, value, min, max, step, label, cls = '') {
     return html `<input type="range" id="${id}" class="${cls}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" style="--f:${fill(value, min, max)}">`;
 }
 export const fill = (v, a, b) => `${b > a ? ((v - a) / (b - a)) * 100 : 0}%`;
 export function toggle(name, v, label, on) {
-    return html `<button class="toggle" role="switch" aria-checked="${on}" data-do="${name}" data-v="${v}"><span>${label}</span><i></i></button>`;
+    return html `<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${name}" data-v="${v}"><span>${label}</span><i></i></button>`;
 }

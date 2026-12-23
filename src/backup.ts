@@ -1,5 +1,5 @@
 import { type Item, KIND_NAME, makeItem, statusName } from './model.js';
-import { lastFinish, sameKey } from './library.js';
+import { lastFinish, register } from './library.js';
 
 const VERSION = 1;
 
@@ -16,12 +16,14 @@ export function readBackup(text: string, items: Item[]): Preview {
   const d = data as { app?: unknown; version?: unknown; items?: unknown };
   if (!d || d.app !== 'Recalled' || !Array.isArray(d.items)) throw new Error('This isn’t a Recalled backup. Choose the .json file that Recalled saved.');
   if (Number(d.version) > VERSION) throw new Error('This backup is from a newer version of Recalled. Update the app, then try again.');
-  const add: Item[] = [], same: Item[] = [], ids = new Set(items.map((i) => i.id)), titles = new Set(items.map(sameKey));
+  const add: Item[] = [], same: Item[] = [], ids = new Set(items.map((i) => i.id));
+  // Something you have that is also in the backup was a separate title there, so it can't stand in for another one.
+  const listed = new Set(d.items.map((r: { id?: unknown } | null) => r?.id)), have = register(items.filter((i) => !listed.has(i.id)));
   for (const raw of d.items) {
     if (!raw || typeof raw !== 'object') continue;
     const i = makeItem(raw as Record<string, unknown>);
     if (!i.title) continue;
-    if (ids.has(i.id) || titles.has(sameKey(i))) same.push(i);
+    if (ids.has(i.id) || have.has(i)) same.push(i);
     else { ids.add(i.id); add.push(i); }
   }
   return { add, same };

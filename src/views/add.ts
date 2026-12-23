@@ -1,11 +1,23 @@
-import { KIND_NAME, KINDS, ratingWord, statusName } from '../model.js';
-import { findSame } from '../library.js';
+import { type Item, KIND_NAME, KINDS, ratingWord, statusName } from '../model.js';
+import { decide, yearFor } from '../library.js';
 import { html, icon, type Safe, slider, tabs, toggle } from '../ui.js';
 import { S } from '../state.js';
 
 export function sameNote(): Safe | '' {
-  const same = findSame(S.items, S.draft.title, S.draft.kind);
-  return same ? html`<p class="notice"><span>${same.title} is already in Recalled.</span><button data-do="open-same" data-id="${same.id}">Open it</button></p>` : '';
+  const d = S.draft, { matches, same, year } = decide(S.items, d);
+  if (!matches.length) return '';
+  const again = (i: Item): string => {
+    const what = d.status === 'done' && i.finishes.length ? (i.kind === 'book' ? 'Read again' : 'Watched again') : 'Same one';
+    return matches.length > 1 ? `${what}, ${yearFor(i) || 'no year'}` : what;
+  };
+  return html`<p class="notice"><span>${matches[0]!.title} is already in Recalled.</span>${same && html`<button type="button" data-do="open-same" data-id="${same.id}">Open it</button>`}</p>
+    <div class="chips" role="group" aria-label="Which one is it?">${matches.map((i) => html`<button type="button" data-do="d-match" data-v="${i.id}" aria-pressed="${i === same}">${again(i)}</button>`)}<button type="button" data-do="d-match" data-v="new" aria-pressed="${!same}">It’s a different one</button></div>
+    ${!same && html`<label class="field"><span>Year it came out</span><input id="d-made" inputmode="numeric" maxlength="4" placeholder="2021" value="${year}" aria-describedby="d-made-note"></label><p class="quiet" id="d-made-note" role="status">${yearNote()}</p>`}`;
+}
+/** Why a different one can't be saved yet. */
+export function yearNote(): string {
+  const { ready, year, matches } = decide(S.items, S.draft);
+  return ready ? '' : year.length === 4 && matches.some((i) => yearFor(i) === year) ? `You already have the one from ${year}.` : 'Add the year so you can tell them apart.';
 }
 /** Only the title is needed. Everything else is a tap, or hidden until asked for. */
 export function add(): Safe {
@@ -24,5 +36,5 @@ export function add(): Safe {
       <label class="field"><span>Recommended by</span><input id="d-from" value="${d.from}" placeholder="Add" list="people"></label>
       <textarea id="d-note" rows="2" placeholder="Notes" aria-label="Notes">${d.note}</textarea>
       ${d.status !== 'want' && toggle('d-recommend', '', 'I’d recommend it', d.recommend)}</div>` : html`<button type="button" class="text left" data-do="d-more">Add a note or details</button>`}
-    <button type="button" class="main wide" id="d-save" data-do="save-new" ${d.title.trim() ? '' : html`disabled`}>Save</button></div></form>`;
+    <button type="submit" class="main wide" id="d-save" data-do="save-new" ${decide(S.items, d).ready ? '' : html`disabled`}>Save</button></div></form>`;
 }

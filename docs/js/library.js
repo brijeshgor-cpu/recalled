@@ -1,11 +1,55 @@
 import { makeItem } from './model.js';
-const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9.]+/g, ' ').trim();
-const titleKey = (s) => plain(s).replace(/^(the|a|an) /, '');
-export const sameKey = (i) => `${i.kind} ${titleKey(i.title) || i.title}`;
+// Accents go, but the letters and vowel marks of every script stay.
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}.]+/gu, ' ').trim();
 const touch = (i, v) => ({ ...i, ...v, updated: Date.now() });
-export function findSame(items, title, kind) {
-    const k = titleKey(title);
-    return k ? items.find((i) => i.kind === kind && titleKey(i.title) === k) : undefined;
+// ---- telling titles apart
+/** 'Dune (2021)' is Dune, from 2021. A year anywhere else is part of the title. */
+export function splitYear(title) {
+    const m = /^(.*\S)\s*\((\d{4})\)$/.exec(title.trim());
+    return m ? { title: m[1], year: m[2] } : { title: title.trim(), year: '' };
+}
+const nameKey = (kind, title) => { const t = splitYear(title).title; return `${kind} ${plain(t).replace(/^(the|a|an) /, '') || t}`; };
+const keys = new WeakMap();
+export function sameKey(i) { let k = keys.get(i); if (k === undefined) {
+    k = nameKey(i.kind, i.title);
+    keys.set(i, k);
+} return k; }
+export const yearFor = (i) => i.year || splitYear(i.title).year;
+export function findSame(items, title, kind) { return decide(items, { title, kind, match: '', year: '' }).same; }
+/** Works out what a typed title refers to. `match` is the id you chose, 'new' for a different one, or '' if you haven't said. */
+export function decide(items, d) {
+    const typed = splitYear(d.title), key = nameKey(d.kind, d.title);
+    const matches = typed.title ? items.filter((i) => sameKey(i) === key) : [];
+    if (!matches.length)
+        return { ...typed, matches, same: undefined, ready: !!typed.title };
+    const exact = typed.year ? matches.find((i) => yearFor(i) === typed.year) ?? matches.find((i) => !yearFor(i)) : matches[0];
+    const same = d.match === 'new' ? undefined : matches.find((i) => i.id === d.match) ?? exact;
+    const year = d.year.trim() || typed.year;
+    return { title: typed.title, year, matches, same, ready: !!same || (/^\d{4}$/.test(year) && !matches.some((i) => yearFor(i) === year)) };
+}
+/** The ids of titles that share a name with another of the same type, so lists can show their year. */
+export function twins(items) {
+    const first = new Map(), out = new Set();
+    for (const i of items) {
+        const k = sameKey(i), f = first.get(k);
+        if (f === undefined)
+            first.set(k, i.id);
+        else {
+            out.add(f);
+            out.add(i.id);
+        }
+    }
+    return out;
+}
+/** Answers "is this already here?" for long lists. A missing year on either side counts as a match. */
+export function register(items) {
+    const seen = new Map();
+    const add = (i) => { const k = sameKey(i), y = seen.get(k); if (y)
+        y.push(yearFor(i));
+    else
+        seen.set(k, [yearFor(i)]); };
+    items.forEach(add);
+    return { add, has: (i) => { const y = yearFor(i); return (seen.get(sameKey(i)) ?? []).some((o) => !o || !y || o === y); } };
 }
 export function lastFinish(i) {
     return i.finishes.reduce((a, b) => (!a || b.date >= a.date ? b : a), undefined);
@@ -70,6 +114,8 @@ function haystack(i) {
 /** Every word must match. A bare number from 5 to 10 also means "rated this or higher". */
 export function matches(i, query) {
     const words = plain(query).split(' ').filter(Boolean);
+    if (!words.length)
+        return i.title.includes(query.trim());
     const hay = haystack(i);
     let split;
     return words.every((w) => {
@@ -98,10 +144,10 @@ export function timeline(items) {
     }
     return out;
 }
-/** "Oppenheimer, 9" or "Piranesi" per line. Reports what is new and what you already have. */
+/** "Oppenheimer, 9", "Dune (2021), 9" or "Piranesi" per line. Reports what is new and what you already have. */
 export function parseLines(textIn, kind, items) {
     const fresh = [], known = [], at = Date.now();
-    const have = new Set(items.filter((i) => i.kind === kind).map((i) => titleKey(i.title)));
+    const have = register(items);
     for (const line of textIn.split(/\r?\n/)) {
         const m = /^(.*?)(?:\s*[,\t]\s*(\d{1,2}(?:\.5)?)(?:\/10)?)?\s*$/.exec(line.trim());
         let title = m?.[1]?.trim() ?? '', rating = m?.[2] ?? null;
@@ -111,12 +157,12 @@ export function parseLines(textIn, kind, items) {
         }
         if (!title)
             continue;
-        const key = titleKey(title) || title;
-        if (have.has(key))
+        const i = makeItem({ kind, ...splitYear(title), rating, status: 'done', finishes: [{ date: '' }], created: at - fresh.length });
+        if (have.has(i))
             known.push(title);
         else {
-            have.add(key);
-            fresh.push(makeItem({ kind, title, rating, status: 'done', finishes: [{ date: '' }], created: at - fresh.length }));
+            have.add(i);
+            fresh.push(i);
         }
     }
     return { fresh, known };

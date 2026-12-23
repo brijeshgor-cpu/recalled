@@ -1,5 +1,5 @@
 import { KIND_NAME, makeItem, statusName } from './model.js';
-import { lastFinish, sameKey } from './library.js';
+import { lastFinish, register } from './library.js';
 const VERSION = 1;
 export function toBackup(items) {
     return JSON.stringify({ app: 'Recalled', version: VERSION, saved: new Date().toISOString(), items: items.filter((i) => !i.example) }, null, 1);
@@ -18,14 +18,16 @@ export function readBackup(text, items) {
         throw new Error('This isn’t a Recalled backup. Choose the .json file that Recalled saved.');
     if (Number(d.version) > VERSION)
         throw new Error('This backup is from a newer version of Recalled. Update the app, then try again.');
-    const add = [], same = [], ids = new Set(items.map((i) => i.id)), titles = new Set(items.map(sameKey));
+    const add = [], same = [], ids = new Set(items.map((i) => i.id));
+    // Something you have that is also in the backup was a separate title there, so it can't stand in for another one.
+    const listed = new Set(d.items.map((r) => r?.id)), have = register(items.filter((i) => !listed.has(i.id)));
     for (const raw of d.items) {
         if (!raw || typeof raw !== 'object')
             continue;
         const i = makeItem(raw);
         if (!i.title)
             continue;
-        if (ids.has(i.id) || titles.has(sameKey(i)))
+        if (ids.has(i.id) || have.has(i))
             same.push(i);
         else {
             ids.add(i.id);

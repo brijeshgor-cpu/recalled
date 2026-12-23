@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1, 23 December 2026
+- Titles that share a name can be kept apart: choose "It's a different one" and add the year. Lists and shared pictures show the year when names clash.
+- "Add several" accepts a year, as in `Dune (2021), 9`.
+- Restoring a backup no longer leaves out one of two titles with the same name.
+- Search works in every script, not just Latin letters.
+- iPhone and iPad users are told to install before adding anything.
+- New app icon.
+- Pressing Enter in a detail while adding a book or TV show no longer turns it into a film.
+- Fixed `package.json`, which stopped `npm` commands from running.
+
 ## 0.2.0, 23 December 2026
 - Text-only design. Covers are gone from every screen and from shared pictures, in favour of larger titles and simple lists.
 

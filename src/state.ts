@@ -1,13 +1,14 @@
 import { type Item, type Kind } from './model.js';
+import { yearFor } from './library.js';
 
 export interface Draft {
-  open: boolean; title: string; kind: Kind; status: 'done' | 'now' | 'want'; when: 'today' | 'month' | 'year' | 'none' | 'pick';
+  open: boolean; title: string; match: string; year: string; kind: Kind; status: 'done' | 'now' | 'want'; when: 'today' | 'month' | 'year' | 'none' | 'pick';
   date: string; rating: number | null; more: boolean; by: string; where: string; from: string; note: string; recommend: boolean;
 }
-export const emptyDraft = (kind: Kind = 'film'): Draft => ({ open: false, title: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false });
+export const emptyDraft = (kind: Kind = 'film'): Draft => ({ open: false, title: '', match: '', year: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false });
 
 export const S = {
-  items: [] as Item[],
+  items: [] as Item[], twins: new Set<string>(),
   kind: '' as '' | Kind, query: '', searching: false, chip: '' as string, shown: 90,
   wishKind: '' as '' | Kind, pick: '',
   recKind: '' as '' | Kind, chosen: [] as string[], ratings: true, where: true, notes: false, image: '',
@@ -15,4 +16,6 @@ export const S = {
   asking: '', confirm: '', reveal: false, many: '', manyKind: 'film' as Kind, restore: null as null | { add: Item[]; same: number }, message: '', backupText: '',
   draft: emptyDraft()
 };
+/** The title, with its year when another title has the same name. */
+export const named = (i: Item): string => (S.twins.has(i.id) && i.year && yearFor({ ...i, year: '' }) !== i.year ? `${i.title} (${i.year})` : i.title);
 export const find = (id: string): Item | undefined => S.items.find((i) => i.id === id);

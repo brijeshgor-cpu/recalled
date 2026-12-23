@@ -11,7 +11,7 @@ Everything worth remembering. A private diary of the films, TV and books you enj
 
 1. Create a repository and upload everything in this folder.
 2. In the repository open **Settings > Pages**, choose **Deploy from a branch**, then your main branch and the **/docs** folder.
-3. Open the address GitHub gives you on your iPhone in Safari, tap Share, then **Add to Home Screen**.
+3. Open the address GitHub gives you on your iPhone in Safari, tap Share, then **Add to Home Screen**. Do this before adding titles: the installed app may not share data with Safari.
 
 `docs/` already holds the built app, so no build step is needed to publish it.
 
@@ -21,6 +21,7 @@ Everything worth remembering. A private diary of the films, TV and books you enj
     npm run build      # src/ to docs/js, and a fresh offline version
     npm start          # http://localhost:8080
     npm test           # logic tests
+    node tools/icons.cjs    # icon.svg to the PNG sizes, needs Playwright
     node test/browser.mjs   # full run in Chrome, needs Playwright (set PW and CHROME if it isn't found)
 
 ## How it is laid out
@@ -28,13 +29,14 @@ Everything worth remembering. A private diary of the films, TV and books you enj
 | File | Does |
 | --- | --- |
 | `src/model.ts` | What a title is, and making any input safe |
-| `src/library.ts` | Finishing, episodes, duplicates, search, filters, timeline, adding many |
+| `src/library.ts` | Finishing, episodes, telling same-name titles apart, search, filters, timeline, adding many |
 | `src/store.ts` | IndexedDB, schema version 1 |
 | `src/insights.ts` | Year totals |
 | `src/share.ts` | Recommendation text and picture |
 | `src/backup.ts` | JSON backup and restore, CSV export |
 | `src/views/` | The screens |
 | `src/app.ts` | Actions and navigation |
+| `docs-dev/` | Design notes and plans, kept out of the published app |
 | `docs/app.css` | The whole look, colours at the top |
 
 ## Known limits

@@ -1,13 +1,48 @@
 import { type Finish, type Item, type Kind, type Status, makeItem } from './model.js';
 
-const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9.]+/g, ' ').trim();
-const titleKey = (s: string): string => plain(s).replace(/^(the|a|an) /, '');
-export const sameKey = (i: Item): string => `${i.kind} ${titleKey(i.title) || i.title}`;
+// Accents go, but the letters and vowel marks of every script stay.
+const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/['’]/g, '').replace(/[^\p{L}\p{M}\p{N}.]+/gu, ' ').trim();
 const touch = (i: Item, v: Partial<Item>): Item => ({ ...i, ...v, updated: Date.now() });
 
-export function findSame(items: Item[], title: string, kind: Kind): Item | undefined {
-  const k = titleKey(title);
-  return k ? items.find((i) => i.kind === kind && titleKey(i.title) === k) : undefined;
+// ---- telling titles apart
+
+/** 'Dune (2021)' is Dune, from 2021. A year anywhere else is part of the title. */
+export function splitYear(title: string): { title: string; year: string } {
+  const m = /^(.*\S)\s*\((\d{4})\)$/.exec(title.trim());
+  return m ? { title: m[1]!, year: m[2]! } : { title: title.trim(), year: '' };
+}
+const nameKey = (kind: Kind, title: string): string => { const t = splitYear(title).title; return `${kind} ${plain(t).replace(/^(the|a|an) /, '') || t}`; };
+const keys = new WeakMap<Item, string>();
+export function sameKey(i: Item): string { let k = keys.get(i); if (k === undefined) { k = nameKey(i.kind, i.title); keys.set(i, k); } return k; }
+export const yearFor = (i: Item): string => i.year || splitYear(i.title).year;
+
+export function findSame(items: Item[], title: string, kind: Kind): Item | undefined { return decide(items, { title, kind, match: '', year: '' }).same; }
+
+export interface Decision { title: string; year: string; matches: Item[]; same: Item | undefined; ready: boolean }
+/** Works out what a typed title refers to. `match` is the id you chose, 'new' for a different one, or '' if you haven't said. */
+export function decide(items: Item[], d: { title: string; kind: Kind; match: string; year: string }): Decision {
+  const typed = splitYear(d.title), key = nameKey(d.kind, d.title);
+  const matches = typed.title ? items.filter((i) => sameKey(i) === key) : [];
+  if (!matches.length) return { ...typed, matches, same: undefined, ready: !!typed.title };
+  const exact = typed.year ? matches.find((i) => yearFor(i) === typed.year) ?? matches.find((i) => !yearFor(i)) : matches[0];
+  const same = d.match === 'new' ? undefined : matches.find((i) => i.id === d.match) ?? exact;
+  const year = d.year.trim() || typed.year;
+  return { title: typed.title, year, matches, same, ready: !!same || (/^\d{4}$/.test(year) && !matches.some((i) => yearFor(i) === year)) };
+}
+
+/** The ids of titles that share a name with another of the same type, so lists can show their year. */
+export function twins(items: Item[]): Set<string> {
+  const first = new Map<string, string>(), out = new Set<string>();
+  for (const i of items) { const k = sameKey(i), f = first.get(k); if (f === undefined) first.set(k, i.id); else { out.add(f); out.add(i.id); } }
+  return out;
+}
+
+/** Answers "is this already here?" for long lists. A missing year on either side counts as a match. */
+export function register(items: Item[]): { has: (i: Item) => boolean; add: (i: Item) => void } {
+  const seen = new Map<string, string[]>();
+  const add = (i: Item): void => { const k = sameKey(i), y = seen.get(k); if (y) y.push(yearFor(i)); else seen.set(k, [yearFor(i)]); };
+  items.forEach(add);
+  return { add, has: (i) => { const y = yearFor(i); return (seen.get(sameKey(i)) ?? []).some((o) => !o || !y || o === y); } };
 }
 
 export function lastFinish(i: Item): Finish | undefined {
@@ -70,6 +105,7 @@ function haystack(i: Item): string {
 /** Every word must match. A bare number from 5 to 10 also means "rated this or higher". */
 export function matches(i: Item, query: string): boolean {
   const words = plain(query).split(' ').filter(Boolean);
+  if (!words.length) return i.title.includes(query.trim());
   const hay = haystack(i);
   let split: string[] | undefined;
   return words.every((w) => {
@@ -101,18 +137,18 @@ export function timeline(items: Item[]): { key: string; items: Item[] }[] {
   return out;
 }
 
-/** "Oppenheimer, 9" or "Piranesi" per line. Reports what is new and what you already have. */
+/** "Oppenheimer, 9", "Dune (2021), 9" or "Piranesi" per line. Reports what is new and what you already have. */
 export function parseLines(textIn: string, kind: Kind, items: Item[]): { fresh: Item[]; known: string[] } {
   const fresh: Item[] = [], known: string[] = [], at = Date.now();
-  const have = new Set(items.filter((i) => i.kind === kind).map((i) => titleKey(i.title)));
+  const have = register(items);
   for (const line of textIn.split(/\r?\n/)) {
     const m = /^(.*?)(?:\s*[,\t]\s*(\d{1,2}(?:\.5)?)(?:\/10)?)?\s*$/.exec(line.trim());
     let title = m?.[1]?.trim() ?? '', rating: string | null = m?.[2] ?? null;
     if (rating && (+rating < 1 || +rating > 10)) { title = line.trim(); rating = null; }
     if (!title) continue;
-    const key = titleKey(title) || title;
-    if (have.has(key)) known.push(title);
-    else { have.add(key); fresh.push(makeItem({ kind, title, rating, status: 'done', finishes: [{ date: '' }], created: at - fresh.length })); }
+    const i = makeItem({ kind, ...splitYear(title), rating, status: 'done', finishes: [{ date: '' }], created: at - fresh.length });
+    if (have.has(i)) known.push(title);
+    else { have.add(i); fresh.push(i); }
   }
   return { fresh, known };
 }

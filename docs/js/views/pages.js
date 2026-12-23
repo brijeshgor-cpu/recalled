@@ -4,7 +4,7 @@ import { yearOf, years } from '../insights.js';
 import { detail } from '../share.js';
 import { monthName } from '../dates.js';
 import { entry, html, icon, score, tabs, toggle } from '../ui.js';
-import { find, S } from '../state.js';
+import { find, named, S } from '../state.js';
 import { lasting, setting } from '../store.js';
 import { kindTabs } from './home.js';
 const why = (i) => (i.from ? `From ${i.from}` : i.note.split('\n')[0].slice(0, 60));
@@ -13,8 +13,8 @@ export function wishlist() {
     const all = wishPool().sort((a, b) => b.created - a.created);
     const p = all.find((i) => i.id === S.pick) ?? all[0];
     return html `<header class="top"><h1>Wishlist</h1></header>${kindTabs('wish-kind', S.wishKind)}
-    ${p ? html `<section class="panel"><div class="row"><a class="grow" href="#item-${p.id}"><b class="big">${p.title}</b><span>${[KIND_NAME[p.kind], p.where || p.by].filter(Boolean).join(', ')}</span><span>${why(p)}</span></a></div><div class="row"><button class="main grow" data-do="start" data-id="${p.id}">Start this</button>${all.length > 1 && html `<button class="round light" data-do="pick" aria-label="Pick another">${icon('shuffle')}</button>`}</div></section>
-      ${all.filter((i) => i !== p).map((i) => html `<div class="row"><a class="grow" href="#item-${i.id}"><b>${i.title}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span><span>${why(i)}</span></a><button class="text" data-do="start" data-id="${i.id}" aria-label="Start ${i.title}">Start</button></div>`)}`
+    ${p ? html `<section class="panel"><div class="row"><a class="grow" href="#item-${p.id}"><b class="big">${named(p)}</b><span>${[KIND_NAME[p.kind], p.where || p.by].filter(Boolean).join(', ')}</span><span>${why(p)}</span></a></div><div class="row"><button class="main grow" data-do="start" data-id="${p.id}">Start this</button>${all.length > 1 && html `<button class="round light" data-do="pick" aria-label="Pick another">${icon('shuffle')}</button>`}</div></section>
+      ${all.filter((i) => i !== p).map((i) => html `<div class="row"><a class="grow" href="#item-${i.id}"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span><span>${why(i)}</span></a><button class="text" data-do="start" data-id="${i.id}" aria-label="Start ${named(i)}">Start</button></div>`)}`
         : html `<div class="empty"><b>Nothing waiting</b><p>Save things people tell you about.</p><button class="soft" data-do="add-want">Add to wishlist</button></div>`}`;
 }
 export const chosen = () => S.chosen.map(find).filter((i) => !!i);
@@ -22,9 +22,9 @@ export function recommend() {
     const pool = select(S.items, { kind: S.recKind || undefined }).filter((i) => i.status !== 'want' && (i.recommend || (i.rating ?? 0) >= 8)).sort((a, b) => Number(b.recommend) - Number(a.recommend) || byRating(a, b));
     const list = chosen(), o = { ratings: S.ratings, where: S.where, notes: S.notes };
     return html `<header class="top"><h1>What should I recommend?</h1></header>${kindTabs('rec-kind', S.recKind)}
-    ${pool.length ? html `<div class="list">${pool.slice(0, 100).map((i) => { const on = S.chosen.includes(i.id); return html `<button class="entry" data-do="choose" data-id="${i.id}" aria-pressed="${on}"><i class="tick">${on && icon('check')}</i><span class="grow"><b>${i.title}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</button>`; })}</div>`
+    ${pool.length ? html `<div class="list">${pool.slice(0, 100).map((i) => { const on = S.chosen.includes(i.id); return html `<button class="entry" data-do="choose" data-id="${i.id}" aria-pressed="${on}"><i class="tick">${on && icon('check')}</i><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</button>`; })}</div>`
         : html `<div class="empty"><b>Nothing to pass on yet</b><p>Titles you rate 8 or more, or mark as recommended, appear here.</p></div>`}
-    ${list.length > 0 && html `<section class="share"><h2>Your list</h2><div class="card"><h3>My recommendations</h3><ol>${list.map((i) => html `<li><span><b>${i.title}</b>${detail(i, o) && html `<span>${detail(i, o)}</span>`}</span>${S.ratings && i.rating && html `<b>${i.rating}</b>`}</li>`)}</ol><p>Recalled</p></div>
+    ${list.length > 0 && html `<section class="share"><h2>Your list</h2><div class="card"><h3>My recommendations</h3><ol>${list.map((i) => html `<li><span><b>${named(i)}</b>${detail(i, o) && html `<span>${detail(i, o)}</span>`}</span>${S.ratings && i.rating && html `<b>${i.rating}</b>`}</li>`)}</ol><p>Recalled</p></div>
       ${toggle('opt', 'ratings', 'Ratings', S.ratings)}${toggle('opt', 'where', 'Where, or who wrote it', S.where)}${toggle('opt', 'notes', 'My notes', S.notes)}
       ${S.notes && html `<p class="quiet">Anyone you send this to can read your notes. Spoiler notes are left out.</p>`}
       ${shareButtons('list')}</section>`}`;
@@ -53,7 +53,7 @@ export function year() {
       ${y.best.length > 0 && html `<section>${shareButtons('year')}</section>`}` : html `<div class="empty"><b>Nothing dated ${S.year} yet</b><p>Finish something and your year starts to fill in.</p></div>`}`;
 }
 export function many() {
-    return html `<header class="top detail"><button class="ico" data-do="back" aria-label="Back">${icon('back')}</button></header><h1 class="pagehead">Add several</h1><p class="quiet">One title per line. Put a rating after a comma if you like.</p>
+    return html `<header class="top detail"><button class="ico" data-do="back" aria-label="Back">${icon('back')}</button></header><h1 class="pagehead">Add several</h1><p class="quiet">One title per line. Put a rating after a comma if you like, and a year in brackets if two share a name.</p>
     ${tabs('many-kind', 'Type', KINDS.map((k) => [k, KIND_PLURAL[k]]), S.manyKind)}
     <textarea id="many" class="boxed" rows="10" placeholder="${S.manyKind === 'book' ? 'Piranesi, 9\nOrbital' : S.manyKind === 'tv' ? 'Happy Valley, 9.5\nBroadchurch' : 'Paddington 2, 9\nHot Fuzz'}" aria-label="Titles, one per line">${S.many}</textarea>
     <button class="main wide" data-do="save-many">Add them</button><p class="quiet" role="status">${S.message}</p>`;
@@ -71,5 +71,5 @@ export function options() {
       <p class="quiet" role="status">${S.message}</p>
       <a class="line" href="#many">Add several titles</a><button class="line" data-do="csv" ${mine ? '' : html `disabled`}>Export a spreadsheet (CSV)</button></section>
     <section>${S.confirm === 'all' ? html `<div class="ask"><b>Delete everything?</b><p class="quiet">This can’t be undone without a backup.</p><div class="pair"><button class="soft danger" data-do="delete-all">Delete everything</button><button class="soft" data-do="confirm" data-v="">Cancel</button></div></div>` : html `<button class="line danger" data-do="confirm" data-v="all">Delete everything</button>`}</section>
-    <p class="quiet">Recalled 0.2. Nothing you enter leaves this device unless you share it.</p>`;
+    <p class="quiet">Recalled 0.2.1. Nothing you enter leaves this device unless you share it.</p>`;
 }

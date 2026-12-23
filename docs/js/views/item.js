@@ -2,7 +2,7 @@ import { KIND_NAME, ratingWord, STATUSES, statusName } from '../model.js';
 import { bookPercent } from '../library.js';
 import { longDate } from '../dates.js';
 import { html, icon, score, slider } from '../ui.js';
-import { S } from '../state.js';
+import { named, S } from '../state.js';
 const field = (k, label, v, o = {}) => html `<label class="field"><span>${label}</span><input data-field="${k}" id="f-${k}" value="${v}" placeholder="${o.hint ?? 'Add'}" inputmode="${o.mode ?? 'text'}" autocomplete="off" ${o.list ? html `list="${o.list}"` : ''}></label>`;
 function progress(i) {
     if (i.kind === 'film')
@@ -45,6 +45,6 @@ export function item(i) {
       ${field('from', 'Recommended by', i.from, { list: 'people' })}
       ${field('tags', 'Tags', i.tags.join(', '), { hint: 'crime, British' })}
     </section>
-    ${S.confirm === i.id ? html `<section class="ask"><b>Delete ${i.title}?</b><p class="quiet">Its rating, notes and dates go too.</p><div class="pair"><button class="soft danger" data-do="delete">Delete</button><button class="soft" data-do="confirm" data-v="">Keep it</button></div></section>` : html `<button class="text danger" data-do="confirm" data-v="${i.id}">Delete</button>`}
+    ${S.confirm === i.id ? html `<section class="ask"><b>Delete ${named(i)}?</b><p class="quiet">Its rating, notes and dates go too.</p><div class="pair"><button class="soft danger" data-do="delete">Delete</button><button class="soft" data-do="confirm" data-v="">Keep it</button></div></section>` : html `<button class="text danger" data-do="confirm" data-v="${i.id}">Delete</button>`}
   </article>`;
 }

@@ -1,4 +1,5 @@
 import { type Item, KIND_NAME } from './model.js';
+import { named } from './state.js';
 
 export class Safe { constructor(readonly s: string) {} toString(): string { return this.s; } }
 export const esc = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -18,16 +19,16 @@ export const score = (r: number | null | undefined): Safe | '' => (r ? html`<spa
 
 /** A row of plain text choices. */
 export function tabs(name: string, label: string, opts: [string, string][], on: string): Safe {
-  return html`<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html`<button data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
+  return html`<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html`<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
 }
 /** One title in a list: its name, a line about it, and your rating. */
 export function entry(i: Item, side = ''): Safe {
-  return html`<a class="entry" href="#item-${i.id}"><span class="grow"><b>${i.title}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
+  return html`<a class="entry" href="#item-${i.id}"><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
 }
 export function slider(id: string, value: number, min: number, max: number, step: number, label: string, cls = ''): Safe {
   return html`<input type="range" id="${id}" class="${cls}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" style="--f:${fill(value, min, max)}">`;
 }
 export const fill = (v: number, a: number, b: number): string => `${b > a ? ((v - a) / (b - a)) * 100 : 0}%`;
 export function toggle(name: string, v: string, label: string, on: boolean): Safe {
-  return html`<button class="toggle" role="switch" aria-checked="${on}" data-do="${name}" data-v="${v}"><span>${label}</span><i></i></button>`;
+  return html`<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${name}" data-v="${v}"><span>${label}</span><i></i></button>`;
 }

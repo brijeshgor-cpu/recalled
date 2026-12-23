@@ -7,10 +7,10 @@ import { shareImage, shareText } from './share.js';
 import { yearOf } from './insights.js';
 import { examples } from './examples.js';
 import { esc, fill, html, icon } from './ui.js';
-import { emptyDraft, find, S } from './state.js';
+import { emptyDraft, find, named, S } from './state.js';
 import { home, results } from './views/home.js';
 import { item } from './views/item.js';
-import { add, sameNote } from './views/add.js';
+import { add, sameNote, yearNote } from './views/add.js';
 import { chosen, many, options, recommend, wishlist, wishPool, year } from './views/pages.js';
 const $ = (q) => document.querySelector(q);
 const view = $('#view'), sheet = $('#add'), toastBox = $('#toast'), lists = $('#lists');
@@ -23,6 +23,7 @@ const route = () => location.hash.slice(1) || 'home';
 const openId = () => (route().startsWith('item-') ? route().slice(5) : '');
 const go = (r) => { location.hash = r; };
 function draw() {
+    S.twins = L.twins(S.items);
     const r = route(), i = openId() ? find(openId()) : undefined;
     const same = r === shown, focus = same ? document.activeElement : null;
     const key = focus instanceof HTMLElement && view.contains(focus) ? (focus.id ? '#' + focus.id : focus.dataset.do ? `[data-do="${focus.dataset.do}"]${focus.dataset.v !== undefined ? `[data-v="${CSS.escape(focus.dataset.v)}"]` : ''}${focus.dataset.id ? `[data-id="${focus.dataset.id}"]` : ''}` : '') : '';
@@ -101,15 +102,15 @@ function closeSheet(keep = false) { S.draft = keep ? { ...S.draft, open: false }
     sheet.close(); }
 function when(v, date = '') { const t = today(); return v === 'today' ? t : v === 'month' ? t.slice(0, 7) : v === 'year' ? t.slice(0, 4) : v === 'pick' ? cleanDate(date) : ''; }
 function saveNew() {
-    const d = S.draft;
-    if (!d.title.trim())
+    const d = S.draft, { title, year, same: before, ready } = L.decide(S.items, d);
+    if (!ready)
         return;
-    const before = L.findSame(S.items, d.title, d.kind), date = when(d.when, d.date);
+    const date = when(d.when, d.date);
     const extra = { by: d.by, where: d.where, from: d.from, note: d.note };
     let next, text;
     if (before) {
         // Already here: keep one record and add to it. Nothing you wrote before is replaced.
-        const merged = { ...before, by: before.by || extra.by, where: before.where || extra.where, from: before.from || extra.from, note: [before.note, extra.note].filter(Boolean).join('\n'), recommend: before.recommend || d.recommend };
+        const merged = { ...before, year: L.yearFor(before) || year, by: before.by || extra.by, where: before.where || extra.where, from: before.from || extra.from, note: [before.note, extra.note].filter(Boolean).join('\n'), recommend: before.recommend || d.recommend };
         if (d.status === 'done') {
             next = L.finish(merged, date, d.rating ?? before.rating);
             text = before.finishes.length ? `Added another date to ${before.title}` : `${before.title} finished`;
@@ -124,7 +125,7 @@ function saveNew() {
         }
     }
     else {
-        const base = makeItem({ ...extra, kind: d.kind, title: d.title.replace(/\s+/g, ' '), status: d.status, rating: d.status === 'want' ? null : d.rating, recommend: d.recommend });
+        const base = makeItem({ ...extra, kind: d.kind, title: title.replace(/\s+/g, ' '), year, status: d.status, rating: d.status === 'want' ? null : d.rating, recommend: d.recommend });
         next = d.status === 'done' ? { ...L.finish(base, date), page: 0 } : base;
         text = d.status === 'want' ? 'Added to your wishlist' : 'Saved';
     }
@@ -152,12 +153,13 @@ function saveNew() {
     void navigator.storage?.persist?.().catch(() => false);
 }
 // ---- sharing and files
+const titled = (i) => ({ ...i, title: named(i) });
 function parcel(what) {
     if (what === 'year') {
         const y = yearOf(S.items, S.year), c = y.counts, n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
-        return { heading: `My ${S.year}`, sub: [n(c.film, 'film'), n(c.tv, 'season'), n(c.book, 'book')].join(', '), items: y.best.slice(0, 6), o: { ratings: true, where: false, notes: false } };
+        return { heading: `My ${S.year}`, sub: [n(c.film, 'film'), n(c.tv, 'season'), n(c.book, 'book')].join(', '), items: y.best.slice(0, 6).map(titled), o: { ratings: true, where: false, notes: false } };
     }
-    return { heading: 'My recommendations', sub: '', items: chosen(), o: { ratings: S.ratings, where: S.where, notes: S.notes } };
+    return { heading: 'My recommendations', sub: '', items: chosen().map(titled), o: { ratings: S.ratings, where: S.where, notes: S.notes } };
 }
 async function copy(text, done) {
     try {
@@ -304,7 +306,9 @@ const actions = {
     'restore-cancel': () => { S.restore = null; draw(); },
     'delete-all': () => { S.items = []; S.chosen = []; S.confirm = ''; store.setting('backup', ''); store.setting('tour', 'done'); void safely(store.clear()); go('home'); toast('Everything deleted'); },
     'save-new': () => saveNew(),
-    'd-kind': (v) => { S.draft.kind = v; drawSheet(); },
+    'd-kind': (v) => { S.draft.kind = v; S.draft.match = S.draft.year = ''; drawSheet(); },
+    'd-match': (v) => { S.draft.match = v; drawSheet(); if (v === 'new')
+        $('#d-made')?.focus(); },
     'd-status': (v) => { S.draft.status = v; drawSheet(); },
     'd-when': (v) => { S.draft.when = v; drawSheet(); },
     'd-more': () => { S.draft.more = true; drawSheet(); $('#d-by')?.focus(); },
@@ -326,6 +330,7 @@ document.addEventListener('input', (e) => {
         t.style.setProperty('--f', fill(+t.value, +t.min, +t.max));
     const set = (id, v) => { const o = document.getElementById(id); if (o)
         o.textContent = v; };
+    const ready = () => { $('#d-save').disabled = !L.decide(S.items, d).ready; };
     if (t.id === 'q') {
         S.query = t.value;
         S.shown = 90;
@@ -351,8 +356,14 @@ document.addEventListener('input', (e) => {
     }
     else if (t.id === 'd-title') {
         d.title = t.value.replace(/\n/g, ' ');
-        $('#d-save').disabled = !d.title.trim();
+        d.match = d.year = '';
+        ready();
         $('#same').innerHTML = String(sameNote());
+    }
+    else if (t.id === 'd-made') {
+        d.year = t.value.trim();
+        ready();
+        set('d-made-note', yearNote());
     }
     else if (t.id === 'd-date' || t.id === 'd-year')
         d.date = t.value;

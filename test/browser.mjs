@@ -9,7 +9,7 @@ const server = createServer(async (q, r) => { const p = q.url.split('?')[0].repl
 const url = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
-const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const p = await ctx.newPage(); p.setDefaultTimeout(4000); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const shots = process.env.SHOTS; const shot = async (n, full = true) => { if (shots) { await p.evaluate(() => document.getElementById('toast').classList.remove('on')); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${n}.png`, fullPage: full }); } };
 const step = async (n, f) => { try { await f(); console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); process.exitCode = 1; } };
 const has = (t) => p.locator('#view').getByText(t, { exact: false }).first().waitFor({ timeout: 2000 });
@@ -22,6 +22,19 @@ await step('starts empty and inviting', async () => { await has('What did you la
 await step('adds a film with just a title', async () => { await p.locator('.welcome [data-do=add]').click(); assert.ok(await p.locator('#d-save').isDisabled()); await title().fill('Paddington 2'); await shot('1-add', false); await p.locator('#d-save').click(); await has('Paddington 2'); assert.equal(await p.locator('.score').count(), 0); });
 await step('adds a rated book with an unknown date', async () => { await act('add'); await title().fill('Piranesi'); await act('d-kind', 'book'); await act('d-when', 'none'); await slide('#d-rating', '9'); await act('d-more'); await p.fill('#d-by', 'Susanna Clarke'); await p.fill('#d-note', 'A house like no other'); await p.locator('#d-save').click(); await has('Some time ago'); });
 await step('notices a duplicate and keeps one record', async () => { await act('add'); await title().fill('paddington 2'); await act('d-kind', 'film'); await p.getByText('already in Recalled').waitFor(); await p.locator('#d-save').click(); await p.waitForTimeout(100); assert.equal(await p.locator('.entry').count(), 2); await p.locator('.entry', { hasText: 'Paddington' }).click(); await p.locator('.past').first().waitFor(); assert.equal(await p.locator('.past').count(), 2); await act('back'); });
+await step('keeps two titles with the same name apart', async () => {
+  await p.goto(url + '#many'); await p.fill('#many', 'Dune (1984), 6'); await act('save-many'); await has('1 added'); await p.goto(url + '#home');
+  await act('add'); await title().fill('Dune'); await p.getByText('already in Recalled').waitFor(); assert.ok(await p.locator('#d-save').isEnabled());
+  await act('d-match', 'new'); assert.ok(await p.locator('#d-save').isDisabled()); assert.equal(await p.evaluate(() => document.activeElement.id), 'd-made');
+  await p.keyboard.press('Enter'); assert.ok(await p.locator('#add').isVisible());
+  await p.fill('#d-made', '1984'); await p.getByText('You already have the one from 1984').waitFor(); assert.ok(await p.locator('#d-save').isDisabled());
+  await p.fill('#d-made', '2021'); assert.ok(await p.locator('#d-save').isEnabled()); await shot('1b-different', false);
+  await act('d-kind', 'book'); assert.equal(await p.locator('#d-made').count(), 0); await act('d-kind', 'film'); assert.equal(await p.locator('#d-made').count(), 0);
+  await title().fill('Dune (2021)'); assert.equal(await p.inputValue('#d-made'), '2021'); await p.locator('#d-save').click();
+  await has('Dune (2021)'); await has('Dune (1984)');
+  await act('undo'); assert.equal(await p.locator('.entry', { hasText: 'Dune' }).count(), 1); assert.equal(await p.locator('#view').getByText('(1984)').count(), 0);
+  await p.locator('.entry', { hasText: 'Dune' }).click(); await act('confirm'); await act('delete'); });
+await step('Enter in a detail saves, and never changes the type', async () => { await act('add'); await title().fill('Emma'); await act('d-kind', 'book'); await act('d-more'); await p.fill('#d-by', 'Jane Austen'); await p.keyboard.press('Enter'); await has('Emma'); assert.match(await p.locator('.entry', { hasText: 'Emma' }).innerText(), /Book/); await act('undo'); });
 await step('undo takes back an add', async () => { await act('add'); await title().fill('Mistake'); await p.locator('#d-save').click(); await has('Mistake'); await act('undo'); assert.equal(await p.getByText('Mistake').count(), 0); });
 await step('tracks a series episode by episode', async () => {
   await act('add'); await title().fill('Slow Horses'); await act('d-kind', 'tv'); await act('d-status', 'now'); await p.locator('#d-save').click();
@@ -49,6 +62,8 @@ await step('examples load, share and clear', async () => {
   await p.setViewportSize({ width: 1180, height: 820 }); await shot('14-wide', false); await p.setViewportSize({ width: 390, height: 844 }); });
 await step('nothing overflows at 320 pixels', async () => { await p.setViewportSize({ width: 320, height: 640 }); for (const h of ['home', 'wishlist', 'recommend', 'year', 'options', 'many']) { await p.goto(url + '#' + h); await p.waitForTimeout(60); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h); } });
 await step('has no pictures on any title', async () => { await p.setViewportSize({ width: 390, height: 844 }); for (const h of ['home', 'wishlist', 'recommend', 'year']) { await p.goto(url + '#' + h); await p.waitForTimeout(60); assert.equal(await p.locator('#view img, #view .cover, #view rect').count(), 0); } });
-await step('stays quick with 3,000 titles', async () => { await p.goto(url + '#home'); await act('clear-examples'); await p.goto(url + '#many'); await p.fill('#many', Array.from({ length: 3000 }, (_, i) => `Title ${i}, ${(i % 10) + 1}`).join('\n')); await act('save-many'); await has('3000 added'); const t = Date.now(); await nav('home'); await has('Title 0'); await act('search'); await p.fill('#q', 'title 2999'); await has('1 title'); const ms = Date.now() - t; console.log(`     ${ms} ms to open and search`); assert.ok(ms < 2500); });
+await step('stays quick with 3,000 titles', async () => { await p.goto(url + '#home'); await act('clear-examples'); await p.goto(url + '#many'); await p.fill('#many', Array.from({ length: 3000 }, (_, i) => `Title ${i}, ${(i % 10) + 1}`).join('\n'), { timeout: 30000 }); await act('save-many'); await has('3000 added'); const t = Date.now(); await nav('home'); await has('Title 0'); await act('search'); await p.fill('#q', 'title 2999'); await has('1 title'); const ms = Date.now() - t; console.log(`     ${ms} ms to open and search`); assert.ok(ms < 2500); });
+await step('tells iPhone users to install before adding', async () => {
+  for (const [value, n] of [[false, 1], [true, 0]]) { const c = await browser.newContext({ viewport: { width: 390, height: 844 } }); await c.addInitScript((v) => Object.defineProperty(navigator, 'standalone', { value: v }), value); const q = await c.newPage(); await q.goto(url); await q.locator('.welcome').waitFor(); assert.equal(await q.locator('.tip').count(), n); if (shots && n) await q.screenshot({ path: shots + '/0b-install.png' }); await c.close(); } });
 await step('no errors in the console', async () => assert.deepEqual(errors, []));
 await browser.close(); server.close();

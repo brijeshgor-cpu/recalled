@@ -2,7 +2,7 @@ import { KIND_NAME, KIND_PLURAL, KINDS, statusName } from '../model.js';
 import { bookPercent, lastFinish, progressText, select, timeline } from '../library.js';
 import { longDate, shortDate } from '../dates.js';
 import { entry, html, icon, tabs } from '../ui.js';
-import { S } from '../state.js';
+import { named, S } from '../state.js';
 export const kindTabs = (name, on) => tabs(name, 'Type', [['', 'All'], ...KINDS.map((k) => [k, KIND_PLURAL[k]])], on);
 export function stepLabel(i) {
     if (i.kind === 'film')
@@ -12,7 +12,7 @@ export function stepLabel(i) {
     return i.episodes && i.episode >= i.episodes ? 'Finish season' : `Watched episode ${i.episode + 1}`;
 }
 export function stepButton(i, big = false) {
-    const label = `${i.title}: ${stepLabel(i).toLowerCase()}`;
+    const label = `${named(i)}: ${stepLabel(i).toLowerCase()}`;
     return i.kind === 'book'
         ? html `<a class="round ${big ? 'main' : ''}" href="#item-${i.id}" aria-label="${label}">${icon('plus')}</a>`
         : html `<button class="round ${big ? 'main' : ''}" data-do="step" data-id="${i.id}" aria-label="${label}">${icon('check')}</button>`;
@@ -30,9 +30,9 @@ function current(items) {
     if (!first)
         return '';
     return html `<section class="current" aria-label="In progress">
-    <div class="row lead-row"><a class="grow lead" href="#item-${first.id}"><b>${first.title}</b><span>${progressText(first)}</span>${first.where && html `<span>${first.where}</span>`}</a>${stepButton(first, true)}</div>
+    <div class="row lead-row"><a class="grow lead" href="#item-${first.id}"><b>${named(first)}</b><span>${progressText(first)}</span>${first.where && html `<span>${first.where}</span>`}</a>${stepButton(first, true)}</div>
     ${bar(first)}
-    ${rest.slice(0, 6).map((i) => html `<div class="row"><a class="grow" href="#item-${i.id}"><b>${i.title}</b><span>${progressText(i)}</span></a>${stepButton(i)}</div>`)}
+    ${rest.slice(0, 6).map((i) => html `<div class="row"><a class="grow" href="#item-${i.id}"><b>${named(i)}</b><span>${progressText(i)}</span></a>${stepButton(i)}</div>`)}
   </section>`;
 }
 export function results() {
@@ -52,10 +52,12 @@ export function results() {
     ${!done.length && html `<p class="quiet pad">${S.kind ? `No ${KIND_NAME[S.kind] === 'TV' ? 'TV shows' : KIND_PLURAL[S.kind].toLowerCase()} finished yet.` : 'Finished titles will appear here.'}</p>`}`;
 }
 const more = (n) => (n > S.shown ? html `<button class="soft wide" data-do="more">Show more</button>` : '');
+/** Only Apple's phones and tablets report this. False means a browser tab, not the installed app. */
+const inBrowserTab = () => navigator.standalone === false;
 export function home() {
     if (!S.items.length) {
         return html `<header class="top"><h1 class="brand">Recalled</h1><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></header>
-      <div class="welcome"><h2>What did you last watch or read?</h2><button class="main wide" data-do="add">Add it</button><a class="text" href="#many">Add several at once</a><button class="text" data-do="examples">Look around with examples</button></div>`;
+      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html `<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<button class="main wide" data-do="add">Add it</button><a class="text" href="#many">Add several at once</a><button class="text" data-do="examples">Look around with examples</button></div>`;
     }
     const now = S.items.filter((i) => i.status === 'now' && (!S.kind || i.kind === S.kind));
     return html `<header class="top"><h1 class="brand">Recalled</h1><div><button class="ico" data-do="search" aria-label="${S.searching ? 'Close search' : 'Search'}" aria-expanded="${S.searching}">${icon(S.searching ? 'close' : 'search')}</button><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></div></header>

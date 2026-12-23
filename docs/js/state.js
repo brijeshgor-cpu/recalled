@@ -1,6 +1,7 @@
-export const emptyDraft = (kind = 'film') => ({ open: false, title: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false });
+import { yearFor } from './library.js';
+export const emptyDraft = (kind = 'film') => ({ open: false, title: '', match: '', year: '', kind, status: 'done', when: 'today', date: '', rating: null, more: false, by: '', where: '', from: '', note: '', recommend: false });
 export const S = {
-    items: [],
+    items: [], twins: new Set(),
     kind: '', query: '', searching: false, chip: '', shown: 90,
     wishKind: '', pick: '',
     recKind: '', chosen: [], ratings: true, where: true, notes: false, image: '',
@@ -8,4 +9,6 @@ export const S = {
     asking: '', confirm: '', reveal: false, many: '', manyKind: 'film', restore: null, message: '', backupText: '',
     draft: emptyDraft()
 };
+/** The title, with its year when another title has the same name. */
+export const named = (i) => (S.twins.has(i.id) && i.year && yearFor({ ...i, year: '' }) !== i.year ? `${i.title} (${i.year})` : i.title);
 export const find = (id) => S.items.find((i) => i.id === id);

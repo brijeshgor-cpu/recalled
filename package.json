@@ -1,11 +1,11 @@
 {
   "name": "recalled",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc && node tools/stamp.mjs",
-    "test": "npm run build && node --test "test/*.test.mjs"",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
     "start": "python3 -m http.server 8080 -d docs"
   },
   "devDependencies": { "typescript": "^5.4.0" }
