@@ -11,7 +11,7 @@ import { keysFrom, newCode, readCode, showCode } from './code.js';
 import { call, type Host, type Link, newLink, sync, SyncError } from './sync.js';
 import { canPasskey, readPasskey, savePasskey } from './passkey.js';
 import { canSync } from './views/sync.js';
-import { esc, fill, html, icon } from './ui.js';
+import { fill, html, icon } from './ui.js';
 import { type Draft, emptyDraft, find, named, S } from './state.js';
 import { home, results } from './views/home.js';
 import { item } from './views/item.js';
@@ -19,7 +19,7 @@ import { add, canSave, sameNote, yearNote } from './views/add.js';
 import { chosen, many, options, recommend, tips, wishlist, wishPool, year } from './views/pages.js';
 
 const $ = <T extends HTMLElement>(q: string): T | null => document.querySelector<T>(q);
-const view = $('#view')!, sheet = $<HTMLDialogElement>('#add')!, toastBox = $('#toast')!, lists = $('#lists')!;
+const view = $('#view')!, sheet = $<HTMLDialogElement>('#add')!, toastBox = $('#toast')!;
 /** True inside the hosted preview, which blocks downloads. */
 const preview = !!document.querySelector('meta[name="recalled-preview"]');
 let undo: (() => void) | null = null, toastTimer = 0, shown = '';
@@ -42,8 +42,6 @@ function draw(): void {
   const tab = r === 'recommend' ? 'year' : ['wishlist', 'tips', 'year'].includes(r) ? r : 'home';
   document.querySelectorAll<HTMLElement>('#nav a').forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));
   document.title = i ? `${i.title}, Recalled` : 'Recalled';
-  const uniq = (k: 'where' | 'from', f: (i: Item) => boolean = () => true, base: string[] = []): string => [...new Set([...base, ...S.items.filter(f).flatMap((x) => (k === 'from' ? L.people(x.from) : x[k]))])].filter(Boolean).slice(0, 60).map((v) => `<option value="${esc(v)}">`).join('');
-  lists.innerHTML = `<datalist id="places">${uniq('where', (x) => x.kind !== 'book', ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4', 'Cinema'])}</datalist><datalist id="formats">${uniq('where', (x) => x.kind === 'book', ['Paper', 'Kindle', 'Audiobook', 'E-book'])}</datalist><datalist id="people">${uniq('from')}</datalist>`;
   view.querySelectorAll('textarea').forEach(grow); tint();
   if (!same) { trail = r === trail.at(-2) ? trail.slice(0, -1) : [...trail, r].slice(-50); shown = r; window.scrollTo(0, places[r] ?? 0); } else if (key) view.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
 }
@@ -57,6 +55,51 @@ let waiting = false;
 const typing = (): boolean => { const a = document.activeElement; return !!a && view.contains(a) && a.matches('input, textarea, select'); };
 function refresh(): void { if (typing()) waiting = true; else draw(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (waiting && !typing()) draw(); }, 400));
+// ---- ideas for a field: places, people and tags to tap instead of type
+
+const usual = { film: ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4', 'Cinema'], tv: ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4'], book: ['Paper', 'Kindle', 'Audiobook', 'E-book'] };
+function ideas(t: HTMLElement): void {
+  document.querySelectorAll('.ideas').forEach((e) => e.remove());
+  if (!(t instanceof HTMLInputElement) || !t.dataset.ideas) return;
+  const k = t.dataset.ideas, kind = sheet.contains(t) ? S.draft.kind : current().kind, book = kind === 'book';
+  const mine = S.items.flatMap((x) => (k === 'where' ? ((x.kind === 'book') === book ? [x.where] : []) : k === 'from' ? L.people(x.from) : x.tags)).filter(Boolean);
+  const often = new Map<string, number>(); for (const v of mine) often.set(v, (often.get(v) ?? 0) + 1);
+  const all = [...new Set([...[...often].sort((a, b) => b[1] - a[1]).map(([v]) => v), ...(k === 'where' ? usual[kind] : [])])];
+  const parts = (k === 'where' ? [t.value] : t.value.split(',')).map((v) => v.trim().toLowerCase()), typed = parts.at(-1)!;
+  const rest = all.filter((v) => !parts.includes(v.toLowerCase())), near = rest.filter((v) => v.toLowerCase().includes(typed)), show = (near.length ? near : all.some((v) => v.toLowerCase() === typed) ? rest : []).slice(0, 24);
+  if (show.length) t.closest('.field')!.insertAdjacentHTML('afterend', String(html`<div class="chips ideas" role="group" aria-label="Suggestions">${show.map((v) => html`<button type="button" data-do="idea" data-v="${v}">${v}</button>`)}</div>`));
+}
+function useIdea(v: string): void {
+  const t = $('.ideas')?.previousElementSibling?.querySelector('input'); if (!t) return;
+  if (t.dataset.ideas === 'where') t.value = v;
+  else {
+    const list = t.value.split(',').map((x) => x.trim()).filter(Boolean), last = list.at(-1)?.toLowerCase() ?? '';
+    // Half a name typed: the idea finishes it. Otherwise it is added to the list.
+    if (last && v.toLowerCase() !== last && v.toLowerCase().includes(last) && !t.value.trim().endsWith(',')) list.pop();
+    t.value = [...list, v].join(', ');
+  }
+  t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true }));
+  (document.activeElement as HTMLElement | null)?.blur(); document.querySelectorAll('.ideas').forEach((e) => e.remove());
+}
+// Keep the field focused while an idea is tapped, so leaving it doesn't redraw the button away.
+document.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('.ideas')) e.preventDefault(); });
+document.addEventListener('focusin', (e) => { const t = e.target as HTMLElement; if (t.matches('input, textarea, select')) ideas(t); });
+
+// ---- rating by touch: tap a block, or slide along them. A swipe up or down still scrolls.
+
+let rating: { box: HTMLElement; input: HTMLInputElement; from: string; x: number; on: boolean } | null = null;
+function rateAt(x: number): void {
+  const { box, input } = rating!, r = box.getBoundingClientRect(), v = String(Math.min(10, Math.max(1, Math.ceil(((x - r.left) / r.width) * 20) / 2)));
+  if (v !== input.value || input.classList.contains('unset')) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+document.addEventListener('pointerdown', (e) => {
+  const box = (e.target as Element).closest<HTMLElement>('.rate'); if (!box || !e.isPrimary) return;
+  const input = box.querySelector('input')!; rating = { box, input, from: input.classList.contains('unset') ? '' : input.value, x: e.clientX, on: false };
+});
+document.addEventListener('pointermove', (e) => { if (rating && (rating.on ||= Math.abs(e.clientX - rating.x) > 6)) rateAt(e.clientX); });
+document.addEventListener('pointerup', (e) => { if (!rating) return; const { input } = rating; rateAt(e.clientX); rating = null; input.dispatchEvent(new Event('change', { bubbles: true })); });
+document.addEventListener('pointercancel', () => { if (!rating) return; const { on, from } = rating; rating = null; if (on) { if (sheet.open) { S.draft.rating = from ? +from : null; drawSheet(); } else draw(); } });
+
 function grow(t: HTMLTextAreaElement): void { if (t.classList.contains('boxed')) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 
 function toast(text: string, back: (() => void) | null = null): void {
@@ -241,7 +284,12 @@ const actions: Record<string, Act> = {
     else if (i.episodes && i.episode >= i.episodes) change(i, L.finish(i, today()), `Season ${i.season} finished`);
     else change(i, L.nextEpisode(i), `Episode ${i.episode + 1} watched`);
   },
-  episode: (v) => { const i = current(), n = +v; put({ ...i, episode: i.episode === n ? n - 1 : n, updated: Date.now() }); },
+  episode: (v, id) => {
+    const i = find(id)!, n = i.episode === +v ? +v - 1 : +v, next = { ...i, episode: n }; S.front = id;
+    if (openId()) put(next); else change(i, next, n >= +v ? `Episode ${v} watched` : `Episode ${v} not watched`);
+  },
+  open: (_, id) => { if (route() === 'wishlist') S.pick = id; else S.front = id; draw(); view.querySelector<HTMLElement>('.cd.open .lead')?.focus({ preventScroll: true }); },
+  idea: (v) => useIdea(v),
   'ask-finish': () => { S.asking = S.asking ? '' : openId(); draw(); if (S.asking) $('.ask')?.scrollIntoView({ block: 'center' }); },
   finish: (v) => { const i = current(); S.asking = ''; change(i, L.finish(i, when(v, $<HTMLInputElement>('#finish-date')?.value)), 'Finished'); },
   unfinish: (v) => { const i = current(); change(i, { ...i, finishes: i.finishes.filter((_, n) => n !== +v), updated: Date.now() }, 'Date removed'); },
@@ -253,7 +301,7 @@ const actions: Record<string, Act> = {
   confirm: (v) => { S.confirm = v; draw(); },
   delete: () => { const i = current(); S.confirm = ''; drop([i.id]); go('home'); toast(`${i.title} deleted`, () => put(i)); },
   'wish-kind': (v) => { S.wishKind = v as Kind; draw(); },
-  pick: () => { const all = wishPool().sort((a, b) => b.created - a.created), now = S.pick || all[0]?.id, rest = all.filter((i) => i.id !== now); S.pick = rest[Math.floor(Math.random() * rest.length)]?.id ?? ''; draw(); },
+  pick: () => { const all = wishPool().sort((a, b) => b.created - a.created), now = S.pick || all[0]?.id, rest = all.filter((i) => i.id !== now); S.pick = rest[Math.floor(Math.random() * rest.length)]?.id ?? ''; draw(); $('.cd.open')?.scrollIntoView({ block: 'nearest' }); },
   'rec-kind': (v) => { S.recKind = v as Kind; draw(); },
   choose: (_, id) => { S.image = ''; S.chosen = S.chosen.includes(id) ? S.chosen.filter((c) => c !== id) : [...S.chosen, id]; draw(); },
   opt: (v) => { const k = v as 'ratings' | 'where' | 'notes'; S.image = ''; S[k] = !S[k]; draw(); },
@@ -333,11 +381,12 @@ document.addEventListener('focusin', (e) => { if ((e.target as HTMLElement).id =
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement, d = S.draft;
   if (t instanceof HTMLTextAreaElement) grow(t);
-  if (t.type === 'range') t.style.setProperty('--f', fill(+t.value, +t.min, +t.max));
+  if (t.type === 'range') t.style.setProperty('--f', t.closest('.rate') ? `${+t.value * 10}%` : fill(+t.value, +t.min, +t.max));
+  if (t.dataset.ideas) ideas(t);
   const set = (id: string, v: string): void => { const o = document.getElementById(id); if (o) o.textContent = v; };
   const ready = (): void => { $<HTMLButtonElement>('#d-save')!.disabled = !canSave(); };
   if (t.id === 'q') { S.query = t.value; S.shown = 90; $('#results')!.innerHTML = String(results()); }
-  else if (t.id === 'rating') { set('r-out', t.value); $('#r-out')?.classList.remove('none'); set('r-sub', ratingWord(+t.value)); }
+  else if (t.id === 'rating') { t.classList.remove('unset'); set('r-out', t.value); $('#r-out')?.classList.remove('none'); set('r-sub', ratingWord(+t.value)); }
   else if (t.id === 'progress') { const i = current(); set('p-out', `${i.pages ? Math.round((+t.value / i.pages) * 100) : t.value}%`); if (i.pages) set('p-sub', `Page ${t.value} of ${i.pages}`); }
   else if (t.id === 'many') S.many = t.value;
   else if (t.id === 'sync-code') { const had = !!S.sync.typed.trim(); S.sync.typed = t.value; if (had !== !!t.value.trim()) draw(); }
@@ -392,7 +441,7 @@ window.addEventListener('hashchange', () => { S.asking = ''; S.confirm = ''; S.r
 
 function theme(): void { const t = store.setting('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else if (t === 'system') delete document.documentElement.dataset.theme; }
 
-$('#nav')!.innerHTML = String(html`<a href="#home" aria-label="Home">${icon('home')}</a><a href="#wishlist" aria-label="Wishlist">${icon('wish')}</a><button data-do="add" aria-label="Add a title">${icon('plus')}</button><a href="#tips" aria-label="Recommended to me">${icon('tips')}</a><a href="#year" aria-label="Your year">${icon('year')}</a>`);
+$('#nav')!.innerHTML = String(html`<div>${([['home', 'home', 'Diary'], ['wishlist', 'wish', 'Wishlist'], ['tips', 'tips', 'Tips'], ['year', 'year', 'Year']] as const).map(([h, i, l]) => html`<a href="#${h}">${icon(i)}<span>${l}</span></a>`)}</div><button data-do="add" aria-label="Add a title">${icon('plus')}</button>`);
 theme();
 S.items = (await store.load()).sort((a, b) => b.created - a.created);
 S.link = canSync() ? readLink() : null;

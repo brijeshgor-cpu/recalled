@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0, 23 December 2026
+- New look. What you're watching, and your wishlist, are stacks of cards. Tick off episodes on the card, see the day you finished things, and rate with ten big blocks.
+- Fixed: the choices for Watched on couldn't be picked on an iPhone. Recommended by and Tags have choices to tap as well.
+
 ## 0.5.0, 23 December 2026
 - Link your devices with Face ID, Touch ID or your screen lock, with no code to type. The code still works, and stays in Settings as a backup.
 

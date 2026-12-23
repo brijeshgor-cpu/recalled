@@ -3,7 +3,7 @@ export const emptyDraft = (kind = 'film') => ({ open: false, title: '', match: '
 export const S = {
     items: [], twins: new Set(),
     kind: '', query: '', searching: false, chip: '', shown: 90,
-    wishKind: '', pick: '',
+    front: '', wishKind: '', pick: '',
     tipKind: '',
     recKind: '', chosen: [], ratings: true, where: true, notes: false, image: '',
     year: String(new Date().getFullYear()), month: new Date().getMonth(),

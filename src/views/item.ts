@@ -1,22 +1,23 @@
 import { type Item, KIND_NAME, ratingWord, STATUSES, statusName } from '../model.js';
 import { bookPercent } from '../library.js';
 import { longDate } from '../dates.js';
-import { html, icon, type Safe, score, slider, whenTabs } from '../ui.js';
+import { fit, html, icon, rate, type Safe, score, slider, whenTabs } from '../ui.js';
+import { episodes } from './home.js';
 import { named, S } from '../state.js';
 
-const field = (k: string, label: string, v: string | number, o: { mode?: string; list?: string; hint?: string } = {}): Safe =>
-  html`<label class="field"><span>${label}</span><input data-field="${k}" id="f-${k}" value="${v}" placeholder="${o.hint ?? 'Add'}" inputmode="${o.mode ?? 'text'}" autocomplete="off" ${o.list ? html`list="${o.list}"` : ''}></label>`;
+const field = (k: string, label: string, v: string | number, o: { mode?: string; ideas?: string } = {}): Safe =>
+  html`<label class="field"><span>${label}</span><input data-field="${k}" id="f-${k}" value="${v}" placeholder="Add" inputmode="${o.mode ?? 'text'}" autocomplete="off" ${o.ideas ? html`data-ideas="${o.ideas}"` : ''}></label>`;
 
 function progress(i: Item): Safe | '' {
   if (i.kind === 'film') return i.status === 'now' ? html`<button class="main wide" data-do="ask-finish">Finished</button>` : '';
   if (i.kind === 'book') {
     const p = bookPercent(i);
-    return html`<section class="meter"><output class="huge" id="p-out">${p}%</output><p class="quiet" id="p-sub">${i.pages ? `Page ${i.page} of ${i.pages}` : 'How far through you are'}</p>${slider('progress', i.pages ? i.page : p, 0, i.pages || 100, 1, 'Reading progress')}<button class="main wide" data-do="ask-finish">Finished</button></section>`;
+    return html`<section class="meter"><output class="huge mid" id="p-out">${p}%</output><p class="quiet" id="p-sub">${i.pages ? `Page ${i.page} of ${i.pages}` : 'How far through you are'}</p>${slider('progress', i.pages ? i.page : p, 0, i.pages || 100, 1, 'Reading progress')}<button class="main wide" data-do="ask-finish">Finished</button></section>`;
   }
   const full = i.episodes > 0 && i.episode >= i.episodes;
   return html`<section class="tv">${full ? html`<button class="main wide" data-do="ask-finish">Finish season ${i.season}</button>` : html`<button class="main wide" data-do="step" data-id="${i.id}">Watched episode ${i.episode + 1}</button>`}
     <div class="between"><b>Season ${i.season}</b><span class="quiet">${i.episodes ? `${i.episode} of ${i.episodes} watched` : `${i.episode} watched`}</span></div>
-    ${i.episodes > 0 && i.episodes <= 40 && html`<div class="eps" role="group" aria-label="Episodes">${Array.from({ length: i.episodes }, (_, n) => html`<button data-do="episode" data-v="${n + 1}" aria-pressed="${n < i.episode}" aria-label="Episode ${n + 1}">${n + 1}</button>`)}</div>`}
+    ${i.episodes > 0 && i.episodes <= 40 && episodes(i)}
     ${!full && html`<button class="text" data-do="ask-finish">Finish season ${i.season} now</button>`}</section>`;
 }
 
@@ -28,11 +29,12 @@ export function item(i: Item): Safe {
   const active = i.status === 'now';
   const meta = [i.by, i.year, i.where].filter(Boolean).join(', ') || KIND_NAME[i.kind];
   return html`<div class="banner on-k k-${i.kind}"><header class="top detail"><button class="ico" data-do="back" aria-label="Back">${icon('back')}</button></header>
-  <div class="hero"><h1>${i.title}</h1><p>${meta}</p></div></div><article class="item k-${i.kind}">
+  <div class="hero"><h1 style="${fit(i.title)}">${i.title}</h1><p>${meta}</p></div>
     ${S.asking === i.id ? finishForm() : active ? progress(i) : i.status === 'want' || i.status === 'hold' || i.status === 'dropped'
       ? html`<div class="pair"><button class="main" data-do="start" data-id="${i.id}">${i.status === 'want' ? 'Start' : 'Pick up again'}</button><button class="soft" data-do="ask-finish">Finished</button></div>` : ''}
-    ${i.status !== 'want' && html`<section class="meter"><output class="huge ${i.rating ? '' : 'none'}" id="r-out">${i.rating ?? '–'}</output><p class="quiet" id="r-sub">${i.rating ? ratingWord(i.rating) : 'Slide to rate'}</p>${slider('rating', i.rating ?? 1, 1, 10, 0.5, 'Your rating')}
-      <button class="soft wide" data-do="recommend" aria-pressed="${i.recommend}">${i.recommend ? html`${icon('check')}Recommended` : 'Recommend'}</button>${i.rating && html`<button class="text quiet" data-do="unrate">Clear rating</button>`}</section>`}
+    ${i.status !== 'want' && html`<section class="meter"><output class="huge ${active ? 'mid' : ''} ${i.rating ? '' : 'none'}" id="r-out">${i.rating ?? '–'}</output><p id="r-sub">${i.rating ? ratingWord(i.rating) : 'Tap a block to rate it'}</p>${rate('rating', i.rating)}
+      <div class="pair"><button class="soft" data-do="recommend" aria-pressed="${i.recommend}">${i.recommend ? html`${icon('check')}Recommended` : 'Recommend'}</button>${i.rating && html`<button class="soft" data-do="unrate">Clear rating</button>`}</div></section>`}
+  </div><article class="item k-${i.kind}">
     <section><h2><label for="f-note">Notes</label></h2>${i.spoiler && !S.reveal && i.note
       ? html`<button class="text left" data-do="reveal">Show note, contains spoilers</button>`
       : html`<textarea data-field="note" id="f-note" rows="2" placeholder="What do you want to remember?">${i.note}</textarea>${i.note && html`<button class="text left quiet" data-do="spoiler">${i.spoiler ? 'Not a spoiler' : 'Hide as a spoiler'}</button>`}`}</section>
@@ -45,9 +47,9 @@ export function item(i: Item): Safe {
       ${i.kind === 'book' && field('pages', 'Pages', i.pages || '', { mode: 'numeric' })}
       ${field('by', i.kind === 'book' ? 'Author' : i.kind === 'film' ? 'Director or cast' : 'Cast', i.by)}
       ${field('year', 'Year', i.year, { mode: 'numeric' })}
-      ${field('where', i.kind === 'book' ? 'Format' : 'Watched on', i.where, { list: i.kind === 'book' ? 'formats' : 'places' })}
-      ${field('from', 'Recommended by', i.from, { list: 'people' })}
-      ${field('tags', 'Tags', i.tags.join(', '), { hint: 'crime, British' })}
+      ${field('where', i.kind === 'book' ? 'Format' : 'Watched on', i.where, { ideas: 'where' })}
+      ${field('from', 'Recommended by', i.from, { ideas: 'from' })}
+      ${field('tags', 'Tags', i.tags.join(', '), { ideas: 'tags' })}
     </section>
     ${S.confirm === i.id ? html`<section class="ask"><b>Delete ${named(i)}?</b><p class="quiet">Its rating, notes and dates go too.</p><div class="pair"><button class="soft danger" data-do="delete">Delete</button><button class="soft" data-do="confirm" data-v="">Keep it</button></div></section>` : html`<button class="text danger" data-do="confirm" data-v="${i.id}">Delete</button>`}
   </article>`;

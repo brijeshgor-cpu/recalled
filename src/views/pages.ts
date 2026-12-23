@@ -3,7 +3,7 @@ import { byPerson, byRating, select } from '../library.js';
 import { yearOf, years } from '../insights.js';
 import { detail } from '../share.js';
 import { monthName } from '../dates.js';
-import { entry, html, icon, type Safe, score, tabs, toggle } from '../ui.js';
+import { entry, fit, html, icon, type Safe, score, stack, tabs, toggle } from '../ui.js';
 import { find, named, S } from '../state.js';
 import { lasting, setting } from '../store.js';
 import { kindTabs } from './home.js';
@@ -13,11 +13,10 @@ const why = (i: Item): string => (i.from ? `From ${i.from}` : i.note.split('\n')
 
 export function wishPool(): Item[] { return select(S.items, { kind: S.wishKind || undefined, status: 'want' }); }
 export function wishlist(): Safe {
-  const all = wishPool().sort((a, b) => b.created - a.created);
-  const p = all.find((i) => i.id === S.pick) ?? all[0];
-  return html`<header class="top"><h1>Wishlist</h1></header>${kindTabs('wish-kind', S.wishKind)}
-    ${p ? html`<section class="panel block on-k k-${p.kind}"><div class="row"><a class="grow" href="#item-${p.id}"><b class="big">${named(p)}</b><span>${[KIND_NAME[p.kind], p.where || p.by].filter(Boolean).join(', ')}</span><span>${why(p)}</span></a></div><div class="row"><button class="main grow" data-do="start" data-id="${p.id}">Start this</button>${all.length > 1 && html`<button class="round light" data-do="pick" aria-label="Pick another">${icon('shuffle')}</button>`}</div></section>
-      ${all.filter((i) => i !== p).map((i) => html`<div class="row k-${i.kind}"><a class="grow" href="#item-${i.id}"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span><span>${why(i)}</span></a><button class="text" data-do="start" data-id="${i.id}" aria-label="Start ${named(i)}">Start</button></div>`)}`
+  const all = wishPool().sort((a, b) => b.created - a.created), p = all.find((i) => i.id === S.pick) ?? all[0];
+  const cards = all.length > 6 ? all : [...all].reverse();
+  return html`<header class="top"><h1>Wishlist</h1>${all.length > 1 && html`<div><button class="ico" data-do="pick" aria-label="Pick one for me">${icon('shuffle')}</button></div>`}</header>${kindTabs('wish-kind', S.wishKind)}
+    ${p ? html`<section class="current">${stack(cards, p.id, (i) => why(i) || i.where || i.by, (i) => html`<a class="lead" href="#item-${i.id}"><b style="${fit(named(i))}">${named(i)}</b><span>${[KIND_NAME[i.kind], i.where || i.by].filter(Boolean).join(', ')}</span><span>${why(i)}</span></a><button class="main wide" data-do="start" data-id="${i.id}">Start this</button>`, 'panel')}</section>`
       : html`<div class="empty"><b>Nothing waiting</b><p>Save things people tell you about.</p><button class="soft" data-do="add-want">Add to wishlist</button></div>`}`;
 }
 

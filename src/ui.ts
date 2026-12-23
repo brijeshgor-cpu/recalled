@@ -26,12 +26,24 @@ export function whenTabs(name: string, id: string, opts: [string, string][], on:
   return html`<div class="tabs when" role="group" aria-label="When">${opts.map(([v, l]) => html`<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}<label class="day ${on === 'pick' ? 'on' : ''}"><span>${pickedDate(date)}</span><input type="date" id="${id}" max="${today()}" value="${date.length === 10 ? date : ''}" aria-label="Choose a date"></label></div>`;
 }
 /** One title in a list: its name, a line about it, and your rating. */
-export function entry(i: Item, side = ''): Safe {
-  return html`<a class="entry k-${i.kind}" href="#item-${i.id}"><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
+export function entry(i: Item, side = '', date: Safe | '' = ''): Safe {
+  return html`<a class="entry k-${i.kind}" href="#item-${i.id}">${date}<span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
 }
 export function slider(id: string, value: number, min: number, max: number, step: number, label: string, cls = ''): Safe {
   return html`<input type="range" id="${id}" class="${cls}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" style="--f:${fill(value, min, max)}">`;
 }
+/** Ten blocks to rate with. The slider inside does the work for keyboards and VoiceOver; app.ts handles touch. */
+export function rate(id: string, value: number | null): Safe {
+  return html`<div class="rate"><input type="range" id="${id}" class="${value ? '' : 'unset'}" min="1" max="10" step="0.5" value="${value ?? 1}" aria-label="Your rating" style="--f:${(value ?? 0) * 10}%"></div>`;
+}
+/** Overlapping cards with one open. Tapping another opens it in place. */
+export function stack(cards: Item[], open: string, side: (i: Item) => string, inside: (i: Item) => Safe, cls = ''): Safe {
+  return html`<div class="stack">${cards.map((i) => i.id === open
+    ? html`<div class="cd open ${cls} on-k k-${i.kind}">${inside(i)}</div>`
+    : html`<button class="cd on-k k-${i.kind}" data-do="open" data-id="${i.id}" aria-expanded="false"><b>${named(i)}</b><span>${side(i)}</span></button>`)}</div>`;
+}
+/** The length of the longest word, so big titles shrink before a word has to break. */
+export const fit = (t: string): string => `--w:${Math.max(...t.split(/[\s-]+/).map((w) => w.length))}`;
 export const fill = (v: number, a: number, b: number): string => `${b > a ? ((v - a) / (b - a)) * 100 : 0}%`;
 export function toggle(name: string, v: string, label: string, on: boolean): Safe {
   return html`<button type="button" class="toggle" role="switch" aria-checked="${on}" data-do="${name}" data-v="${v}"><span>${label}</span><i></i></button>`;
