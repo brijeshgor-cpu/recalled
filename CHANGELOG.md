@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3, 23 December 2026
+- If you set up sync separately on two devices, a button in Settings now joins them and keeps the titles from both.
+- While Recalled is open, changes from your other devices appear within about 30 seconds.
+
 ## 0.6.2, 23 December 2026
 - The sync buttons in Settings now say Face ID.
 

@@ -259,6 +259,8 @@ function useLink(code: string, passkey = false): void { S.link = newLink(code); 
 if (tabs) tabs.onmessage = async () => { S.items = (await store.load()).sort((a, b) => b.created - a.created); if (!running) S.link = readLink(); refresh(); };
 window.addEventListener('online', () => queueSync(0));
 document.addEventListener('visibilitychange', () => queueSync(0));
+// While the app is open, look for changes from other devices.
+setInterval(() => { if (!document.hidden && !running && !S.sync.error) void runSync(); }, 30000);
 
 // ---- actions
 
@@ -336,6 +338,7 @@ const actions: Record<string, Act> = {
   }),
   'passkey-link': () => void setSync(async () => {
     const code = await readPasskey(); if (!code) return 'This device wasn’t linked. If you’ve only just set up the other one, wait a minute and try again.';
+    if (code === S.link?.code) return 'That’s the diary this device already uses. Tap the same button on your other device instead.';
     await call({ url: SYNC_URL }, await keysFrom(code), 'create'); useLink(code, true); return 'This device is linked.';
   }),
   'passkey-add': () => void setSync(async () => {

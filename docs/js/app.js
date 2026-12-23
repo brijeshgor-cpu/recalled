@@ -435,6 +435,9 @@ if (tabs)
         S.link = readLink(); refresh(); };
 window.addEventListener('online', () => queueSync(0));
 document.addEventListener('visibilitychange', () => queueSync(0));
+// While the app is open, look for changes from other devices.
+setInterval(() => { if (!document.hidden && !running && !S.sync.error)
+    void runSync(); }, 30000);
 const current = () => find(openId());
 const actions = {
     add: (v) => openSheet({ status: 'done', ...(v ? { kind: v } : {}) }),
@@ -552,6 +555,8 @@ const actions = {
         const code = await readPasskey();
         if (!code)
             return 'This device wasn’t linked. If you’ve only just set up the other one, wait a minute and try again.';
+        if (code === S.link?.code)
+            return 'That’s the diary this device already uses. Tap the same button on your other device instead.';
         await call({ url: SYNC_URL }, await keysFrom(code), 'create');
         useLink(code, true);
         return 'This device is linked.';
