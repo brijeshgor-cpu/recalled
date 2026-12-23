@@ -17,7 +17,7 @@ const step = async (n, f) => { try { await f(); console.log('ok   ' + n); } catc
 const act = (p, d, v) => p.locator(`[data-do="${d}"]${v !== undefined ? `[data-v="${v}"]` : ''}`).first().click();
 const open = async (p, h) => { await p.goto(url + '#' + h); await p.waitForTimeout(60); };
 const add = async (p, t) => { await p.locator('#nav [data-do=add]').click(); await p.fill('#d-title', t); await p.locator('#d-save').click(); };
-const now = async (p) => { await open(p, 'options'); await act(p, 'sync-now'); await p.locator('#sync', { hasText: 'Up to date' }).waitFor(); await p.waitForTimeout(80); await p.locator('#sync', { hasText: 'Up to date' }).waitFor(); await open(p, 'home'); };
+const now = async (p) => { await open(p, 'home'); await open(p, 'options'); await act(p, 'sync-now'); await p.locator('#sync', { hasText: 'Up to date' }).waitFor(); await p.waitForTimeout(80); await p.locator('#sync', { hasText: 'Up to date' }).waitFor(); await open(p, 'home'); };
 const sees = (p, t, n = 1) => p.waitForFunction(([t, n]) => [...document.querySelectorAll('#view .entry b')].filter((e) => e.textContent.includes(t)).length === n, [t, n]);
 const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true });
 const A = await device(), B = await device(); let code;
