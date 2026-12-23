@@ -10,6 +10,7 @@ export function years(items, now = new Date().getFullYear()) {
 export function yearOf(items, year) {
     const counts = { film: 0, tv: 0, book: 0 };
     const months = new Array(12).fill(0);
+    const none = () => new Array(12).fill(0), split = { film: none(), tv: none(), book: none() };
     let noMonth = 0, again = 0, pages = 0, pagesKnown = 0;
     const ratings = [], seen = [];
     const places = new Map(), people = new Map();
@@ -25,8 +26,10 @@ export function yearOf(items, year) {
         for (const f of here) {
             counts[i.kind]++;
             const m = +f.date.slice(5, 7);
-            if (m)
+            if (m) {
                 months[m - 1]++;
+                split[i.kind][m - 1]++;
+            }
             else
                 noMonth++;
             if (keys.has(f.season ?? 0))
@@ -51,5 +54,5 @@ export function yearOf(items, year) {
     for (const i of best)
         top[i.kind] ??= i;
     const rank = (m) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4);
-    return { year, counts, months, noMonth, again, pages, pagesKnown, best, top, places: rank(places), people: rank(people), average: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null };
+    return { year, counts, months, split, noMonth, again, pages, pagesKnown, best, top, places: rank(places), people: rank(people), average: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null };
 }

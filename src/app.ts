@@ -37,8 +37,13 @@ function draw(): void {
   document.title = i ? `${i.title}, Recalled` : 'Recalled';
   const uniq = (k: 'where' | 'from', f: (i: Item) => boolean = () => true, base: string[] = []): string => [...new Set([...base, ...S.items.filter(f).map((x) => x[k])])].filter(Boolean).slice(0, 60).map((v) => `<option value="${esc(v)}">`).join('');
   lists.innerHTML = `<datalist id="places">${uniq('where', (x) => x.kind !== 'book', ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4', 'Cinema'])}</datalist><datalist id="formats">${uniq('where', (x) => x.kind === 'book', ['Paper', 'Kindle', 'Audiobook', 'E-book'])}</datalist><datalist id="people">${uniq('from')}</datalist>`;
-  view.querySelectorAll('textarea').forEach(grow);
+  view.querySelectorAll('textarea').forEach(grow); tint();
   if (!same) { trail = r === trail.at(-2) ? trail.slice(0, -1) : [...trail, r].slice(-50); shown = r; window.scrollTo(0, places[r] ?? 0); } else if (key) view.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
+}
+/** Carries the colour at the top of the screen into the phone's own status bar. */
+function tint(): void {
+  const top = sheet.open ? sheet : view.querySelector('.banner') ?? document.body, c = getComputedStyle(top).backgroundColor;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = c; });
 }
 function grow(t: HTMLTextAreaElement): void { if (t.classList.contains('boxed')) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 
@@ -66,7 +71,7 @@ function drop(ids: string[]): void { S.items = S.items.filter((i) => !ids.includ
 function saveDraft(): void { try { sessionStorage.setItem('recalled-draft', JSON.stringify(S.draft)); } catch { /* the draft just won't survive a reload */ } }
 function drawSheet(focus = false): void {
   const id = document.activeElement?.id, act = (document.activeElement as HTMLElement | null)?.dataset;
-  sheet.innerHTML = String(add()); saveDraft();
+  sheet.className = `on-k k-${S.draft.kind}`; sheet.innerHTML = String(add()); saveDraft(); tint();
   sheet.querySelectorAll('textarea').forEach(grow);
   if (focus) $('#d-title')?.focus(); else if (id && sheet.querySelector('#' + CSS.escape(id))) $('#' + CSS.escape(id))?.focus();
   else if (act?.do) sheet.querySelector<HTMLElement>(`[data-do="${act.do}"][data-v="${act.v ?? ''}"]`)?.focus();
@@ -76,7 +81,7 @@ function openSheet(v: Partial<Draft> = {}): void {
   if (!sheet.open) sheet.showModal();
   drawSheet(true);
 }
-function closeSheet(keep = false): void { S.draft = keep ? { ...S.draft, open: false } : emptyDraft(S.draft.kind); saveDraft(); if (sheet.open) sheet.close(); }
+function closeSheet(keep = false): void { S.draft = keep ? { ...S.draft, open: false } : emptyDraft(S.draft.kind); saveDraft(); if (sheet.open) sheet.close(); tint(); }
 function when(v: string, date = ''): string { const t = today(); return v === 'today' ? t : v === 'month' ? t.slice(0, 7) : v === 'year' ? t.slice(0, 4) : v === 'pick' ? cleanDate(date) : ''; }
 
 function saveNew(): void {
@@ -145,7 +150,7 @@ async function save(text: string, name: string, type: string): Promise<boolean> 
 type Act = (v: string, id: string) => void;
 const current = (): Item => find(openId())!;
 const actions: Record<string, Act> = {
-  add: () => openSheet({ status: 'done' }),
+  add: (v) => openSheet({ status: 'done', ...(v ? { kind: v as Kind } : {}) }),
   'add-want': () => openSheet({ status: 'want' }),
   'add-this': () => { S.draft.open = false; openSheet({ title: S.query.trim() }); },
   'close-add': () => closeSheet(),

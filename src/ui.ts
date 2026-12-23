@@ -11,19 +11,18 @@ const P: Record<string, string> = {
   home: 'M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z', wish: 'M7 4h10v16l-5-4-5 4z', plus: 'M12 5v14M5 12h14', send: 'M20 4L11 13M20 4l-6 16-3-7-7-3z', year: 'M5 20v-7M12 20V4M19 20v-11',
   search: 'M11 4.500a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13zM16 16l4.500 4.500', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', check: 'M5 12.500l4.500 4.500L19 7.500',
   options: 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5.400a2.600 2.600 0 1 0 0 5.200a2.600 2.600 0 0 0 0-5.200zM8 13.400a2.600 2.600 0 1 0 0 5.200a2.600 2.600 0 0 0 0-5.200z',
-  shuffle: 'M4 7h3l9 10h4M4 17h3l3-3.300M13 10.300L16 7h4M18 5l2 2-2 2M18 15l2 2-2 2', prev: 'M14 6l-6 6 6 6', next: 'M10 6l6 6-6 6', minus: 'M5 12h14'
+  shuffle: 'M4 7h3l9 10h4M4 17h3l3-3.300M13 10.300L16 7h4M18 5l2 2-2 2M18 15l2 2-2 2', prev: 'M14 6l-6 6 6 6', film: 'M4 5h16v14H4zM4 9.500h16M9 5l-2 4.500M15 5l-2 4.500', tv: 'M4 7h16v11H4zM8 3l4 4 4-4M9 21h6', book: 'M12 7c-2-1.700-5-2-8-1.500v12.500c3-.5 6-.2 8 1.500 2-1.700 5-2 8-1.500V5.500c-3-.5-6-.2-8 1.500zM12 7v12.500', next: 'M10 6l6 6-6 6', minus: 'M5 12h14'
 };
 export const icon = (n: string): Safe => new Safe(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`);
-export const star = new Safe('<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.200 6.700.800-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.800z"/></svg>');
-export const score = (r: number | null | undefined): Safe | '' => (r ? html`<span class="score"><span class="sr">Rated </span>${r}${star}</span>` : '');
+export const score = (r: number | null | undefined): Safe | '' => (r ? html`<span class="score"><span class="sr">Rated </span>${r}</span>` : '');
 
 /** A row of plain text choices. */
 export function tabs(name: string, label: string, opts: [string, string][], on: string): Safe {
-  return html`<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html`<button type="button" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
+  return html`<div class="tabs" role="group" aria-label="${label}">${opts.map(([v, l]) => html`<button type="button" class="${v in KIND_NAME ? `k-${v}` : ''}" data-do="${name}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)}</div>`;
 }
 /** One title in a list: its name, a line about it, and your rating. */
 export function entry(i: Item, side = ''): Safe {
-  return html`<a class="entry" href="#item-${i.id}"><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
+  return html`<a class="entry k-${i.kind}" href="#item-${i.id}"><span class="grow"><b>${named(i)}</b><span>${[KIND_NAME[i.kind], side].filter(Boolean).join(', ')}</span></span>${score(i.rating)}</a>`;
 }
 export function slider(id: string, value: number, min: number, max: number, step: number, label: string, cls = ''): Safe {
   return html`<input type="range" id="${id}" class="${cls}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}" style="--f:${fill(value, min, max)}">`;

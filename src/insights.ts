@@ -2,7 +2,7 @@ import { type Finish, type Item, type Kind } from './model.js';
 import { byRating } from './library.js';
 
 export interface Year {
-  year: string; counts: Record<Kind, number>; months: number[]; noMonth: number;
+  year: string; counts: Record<Kind, number>; months: number[]; split: Record<Kind, number[]>; noMonth: number;
   average: number | null; again: number; pages: number; pagesKnown: number;
   best: Item[]; top: Partial<Record<Kind, Item>>; places: [string, number][]; people: [string, number][];
 }
@@ -16,6 +16,7 @@ export function years(items: Item[], now = new Date().getFullYear()): string[] {
 export function yearOf(items: Item[], year: string): Year {
   const counts: Record<Kind, number> = { film: 0, tv: 0, book: 0 };
   const months: number[] = new Array(12).fill(0);
+  const none = (): number[] => new Array(12).fill(0), split: Record<Kind, number[]> = { film: none(), tv: none(), book: none() };
   let noMonth = 0, again = 0, pages = 0, pagesKnown = 0;
   const ratings: number[] = [], seen: Item[] = [];
   const places = new Map<string, number>(), people = new Map<string, number>();
@@ -29,7 +30,7 @@ export function yearOf(items: Item[], year: string): Year {
     for (const f of here) {
       counts[i.kind]++;
       const m = +f.date.slice(5, 7);
-      if (m) months[m - 1]!++; else noMonth++;
+      if (m) { months[m - 1]!++; split[i.kind][m - 1]!++; } else noMonth++;
       if (keys.has(f.season ?? 0)) again++; else keys.add(f.season ?? 0);
       const r = f.rating ?? i.rating;
       if (r) ratings.push(r);
@@ -42,5 +43,5 @@ export function yearOf(items: Item[], year: string): Year {
   const top: Partial<Record<Kind, Item>> = {};
   for (const i of best) top[i.kind] ??= i;
   const rank = (m: Map<string, number>): [string, number][] => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4);
-  return { year, counts, months, noMonth, again, pages, pagesKnown, best, top, places: rank(places), people: rank(people), average: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null };
+  return { year, counts, months, split, noMonth, again, pages, pagesKnown, best, top, places: rank(places), people: rank(people), average: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null };
 }

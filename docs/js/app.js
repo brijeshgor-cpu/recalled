@@ -35,6 +35,7 @@ function draw() {
     const uniq = (k, f = () => true, base = []) => [...new Set([...base, ...S.items.filter(f).map((x) => x[k])])].filter(Boolean).slice(0, 60).map((v) => `<option value="${esc(v)}">`).join('');
     lists.innerHTML = `<datalist id="places">${uniq('where', (x) => x.kind !== 'book', ['Netflix', 'BBC iPlayer', 'Prime Video', 'Disney+', 'Apple TV+', 'NOW', 'ITVX', 'Channel 4', 'Cinema'])}</datalist><datalist id="formats">${uniq('where', (x) => x.kind === 'book', ['Paper', 'Kindle', 'Audiobook', 'E-book'])}</datalist><datalist id="people">${uniq('from')}</datalist>`;
     view.querySelectorAll('textarea').forEach(grow);
+    tint();
     if (!same) {
         trail = r === trail.at(-2) ? trail.slice(0, -1) : [...trail, r].slice(-50);
         shown = r;
@@ -42,6 +43,11 @@ function draw() {
     }
     else if (key)
         view.querySelector(key)?.focus({ preventScroll: true });
+}
+/** Carries the colour at the top of the screen into the phone's own status bar. */
+function tint() {
+    const top = sheet.open ? sheet : view.querySelector('.banner') ?? document.body, c = getComputedStyle(top).backgroundColor;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = c; });
 }
 function grow(t) { if (t.classList.contains('boxed'))
     return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -80,8 +86,10 @@ function saveDraft() { try {
 catch { /* the draft just won't survive a reload */ } }
 function drawSheet(focus = false) {
     const id = document.activeElement?.id, act = document.activeElement?.dataset;
+    sheet.className = `on-k k-${S.draft.kind}`;
     sheet.innerHTML = String(add());
     saveDraft();
+    tint();
     sheet.querySelectorAll('textarea').forEach(grow);
     if (focus)
         $('#d-title')?.focus();
@@ -98,7 +106,7 @@ function openSheet(v = {}) {
     drawSheet(true);
 }
 function closeSheet(keep = false) { S.draft = keep ? { ...S.draft, open: false } : emptyDraft(S.draft.kind); saveDraft(); if (sheet.open)
-    sheet.close(); }
+    sheet.close(); tint(); }
 function when(v, date = '') { const t = today(); return v === 'today' ? t : v === 'month' ? t.slice(0, 7) : v === 'year' ? t.slice(0, 4) : v === 'pick' ? cleanDate(date) : ''; }
 function saveNew() {
     const d = S.draft, { title, year, same: before, ready } = L.decide(S.items, d);
@@ -233,7 +241,7 @@ async function save(text, name, type) {
 }
 const current = () => find(openId());
 const actions = {
-    add: () => openSheet({ status: 'done' }),
+    add: (v) => openSheet({ status: 'done', ...(v ? { kind: v } : {}) }),
     'add-want': () => openSheet({ status: 'want' }),
     'add-this': () => { S.draft.open = false; openSheet({ title: S.query.trim() }); },
     'close-add': () => closeSheet(),

@@ -1,12 +1,14 @@
 # Changelog
 
 ## 0.2.1, 23 December 2026
+- New look: bright, with a colour for each type. Films are coral, TV is blue, books are yellow, on every screen and in shared pictures. The green is gone.
+- Bigger titles and controls, a coloured add box, and months in "Your year" split by type. Dark mode is now true black.
 - Titles that share a name can be kept apart: choose "It's a different one" and add the year. Lists and shared pictures show the year when names clash.
 - "Add several" accepts a year, as in `Dune (2021), 9`.
 - Restoring a backup no longer leaves out one of two titles with the same name.
 - Search works in every script, not just Latin letters.
 - iPhone and iPad users are told to install before adding anything.
-- New app icon.
+- New app icon: an R with a play button and a bookmark, in the three colours.
 - The example titles are gone, and any left on a device are cleared when the app opens.
 - Pressing Enter in a detail while adding a book or TV show no longer turns it into a film.
 - Fixed `package.json`, which stopped `npm` commands from running.

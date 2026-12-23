@@ -13,7 +13,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
 const p = await ctx.newPage(); p.setDefaultTimeout(4000); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const shots = process.env.SHOTS; const shot = async (n, full = true) => { if (shots) { await p.evaluate(() => document.getElementById('toast').classList.remove('on')); await p.waitForTimeout(300); await p.screenshot({ path: `${shots}/${n}.png`, fullPage: full }); } };
-const step = async (n, f) => { try { await f(); console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); process.exitCode = 1; } };
+const step = async (n, f) => { try { await f(); console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); await browser.close(); process.exit(1); } }; // later steps build on earlier ones
 const has = (t) => p.locator('#view').getByText(t, { exact: false }).first().waitFor({ timeout: 2000 });
 const act = (d, v) => p.locator(`[data-do="${d}"]${v !== undefined ? `[data-v="${v}"]` : ''}`).first().click({ timeout: 2000 });
 const slide = (s, v) => p.locator(s).evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
@@ -21,7 +21,7 @@ const nav = (h) => p.locator(`#nav a[href="#${h}"]`).click();
 const title = () => p.locator('#d-title');
 await p.goto(url); await p.locator('#view h2').waitFor();
 await step('starts empty and inviting', async () => { await has('What did you last watch'); await shot('0-welcome', false); });
-await step('adds a film with just a title', async () => { await p.locator('.welcome [data-do=add]').click(); assert.ok(await p.locator('#d-save').isDisabled()); await title().fill('Paddington 2'); await shot('1-add', false); await p.locator('#d-save').click(); await has('Paddington 2'); assert.equal(await p.locator('.score').count(), 0); });
+await step('adds a film with just a title', async () => { await p.getByRole('button', { name: 'Add a film' }).click(); assert.ok(await p.locator('#d-save').isDisabled()); await title().fill('Paddington 2'); await shot('1-add', false); await p.locator('#d-save').click(); await has('Paddington 2'); assert.equal(await p.locator('.score').count(), 0); });
 await step('adds a rated book with an unknown date', async () => { await act('add'); await title().fill('Piranesi'); await act('d-kind', 'book'); await act('d-when', 'none'); await slide('#d-rating', '9'); await act('d-more'); await p.fill('#d-by', 'Susanna Clarke'); await p.fill('#d-note', 'A house like no other'); await p.locator('#d-save').click(); await has('Some time ago'); });
 await step('notices a duplicate and keeps one record', async () => { await act('add'); await title().fill('paddington 2'); await act('d-kind', 'film'); await p.getByText('already in Recalled').waitFor(); await p.locator('#d-save').click(); await p.waitForTimeout(100); assert.equal(await p.locator('.entry').count(), 2); await p.locator('.entry', { hasText: 'Paddington' }).click(); await p.locator('.past').first().waitFor(); assert.equal(await p.locator('.past').count(), 2); await act('back'); });
 await step('keeps two titles with the same name apart', async () => {
@@ -36,7 +36,7 @@ await step('keeps two titles with the same name apart', async () => {
   await has('Dune (2021)'); await has('Dune (1984)');
   await act('undo'); assert.equal(await p.locator('.entry', { hasText: 'Dune' }).count(), 1); assert.equal(await p.locator('#view').getByText('(1984)').count(), 0);
   await p.locator('.entry', { hasText: 'Dune' }).click(); await act('confirm'); await act('delete'); });
-await step('Enter in a detail saves, and never changes the type', async () => { await act('add'); await title().fill('Emma'); await act('d-kind', 'book'); await act('d-more'); await p.fill('#d-by', 'Jane Austen'); await p.keyboard.press('Enter'); await has('Emma'); assert.match(await p.locator('.entry', { hasText: 'Emma' }).innerText(), /Book/); await act('undo'); });
+await step('Enter in a detail saves, and never changes the type', async () => { await act('add'); await title().fill('Emma'); await act('d-kind', 'book'); await act('d-more'); await p.fill('#d-by', 'Jane Austen'); await p.keyboard.press('Enter'); await has('Emma'); assert.match(await p.locator('.entry', { hasText: 'Emma' }).textContent(), /Book/); await act('undo'); });
 await step('undo takes back an add', async () => { await act('add'); await title().fill('Mistake'); await p.locator('#d-save').click(); await has('Mistake'); await act('undo'); assert.equal(await p.getByText('Mistake').count(), 0); });
 await step('tracks a series episode by episode', async () => {
   await act('add'); await title().fill('Slow Horses'); await act('d-kind', 'tv'); await act('d-status', 'now'); await p.locator('#d-save').click();
@@ -60,9 +60,31 @@ await step('a full library looks right and shares', async () => {
   await nav('wishlist'); await shot('6-wishlist'); await act('pick'); await nav('recommend'); for (const t of ['Parasite', 'Happy Valley', 'Piranesi']) await p.locator('.entry', { hasText: t }).click();
   await act('share-text', 'list'); await p.waitForTimeout(150); const t = await p.evaluate(() => navigator.clipboard.readText()); assert.match(t, /1\. Parasite, 9\.5\/10/); assert.doesNotMatch(t, /knowing nothing/);
   await act('opt', 'notes'); await shot('7-recommend'); await act('share-image', 'list'); await p.locator('figure img').waitFor(); if (shots) await p.locator('figure img').screenshot({ path: shots + '/8-share.png' });
-  await nav('year'); await shot('9-year'); await p.goto(url + '#options'); await shot('10-settings'); await act('theme', 'dark'); await nav('home'); await shot('11-home-dark'); await p.locator('.lead').click(); await shot('12-tv-dark'); await nav('home'); await act('add'); await title().fill('Aftersun'); await shot('13-add-dark', false); await act('close-add');
+  await nav('year'); const bars = p.locator('.months .col i'); await bars.first().waitFor(); assert.ok(await bars.count() > 3); for (const b of await bars.all()) assert.ok((await b.boundingBox()).height > 10 && (await b.boundingBox()).width > 10); await shot('9-year'); await p.goto(url + '#options'); await shot('10-settings'); await act('theme', 'dark'); await nav('home'); await shot('11-home-dark'); await p.locator('.lead').click(); await shot('12-tv-dark'); await nav('home'); await act('add'); await title().fill('Aftersun'); await shot('13-add-dark', false); await act('close-add');
   await p.setViewportSize({ width: 1180, height: 820 }); await shot('14-wide', false); await p.setViewportSize({ width: 390, height: 844 }); });
 await step('nothing overflows at 320 pixels', async () => { await p.setViewportSize({ width: 320, height: 640 }); for (const h of ['home', 'wishlist', 'recommend', 'year', 'options', 'many']) { await p.goto(url + '#' + h); await p.waitForTimeout(60); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h); } });
+await step('text is readable on every colour, light and dark', async () => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  const faint = () => p.evaluate(() => {
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgb = (c, on) => { g.fillStyle = on ? `rgb(${on})` : '#fff'; g.fillRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const lum = (c) => { const [r, gr, b] = c.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * gr + 0.0722 * b; };
+    const root = document.querySelector('#add[open]') ?? document.body, out = [];
+    for (const e of root.querySelectorAll('*')) {
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || (e.matches('input:not([type=range]), textarea') && e.value);
+      if (!own || !e.checkVisibility() || e.closest('.sr, :disabled, .none, #toast, #lists')) continue;
+      const chain = []; for (let x = e; x; x = x.parentElement) chain.unshift(getComputedStyle(x).backgroundColor);
+      const back = chain.reduce((a, c) => rgb(c, a), null), a = lum(back), b = lum(rgb(getComputedStyle(e).color, back)), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 4.5) out.push(`${(e.value || e.textContent).trim().slice(0, 25)} ${ratio.toFixed(2)}`);
+    }
+    return out; });
+  for (const mode of ['light', 'dark']) {
+    await p.goto(url + '#options'); await act('theme', mode); assert.deepEqual(await faint(), [], mode + ' settings');
+    for (const h of ['home', 'wishlist', 'recommend', 'year', 'many']) { await p.goto(url + '#' + h); await p.waitForTimeout(60); assert.deepEqual(await faint(), [], `${mode} ${h}`); }
+    for (const t of ['Slow Horses', 'Oppenheimer', 'Project Hail Mary']) { await p.goto(url + '#home'); await p.locator('#view a', { hasText: t }).first().click(); await p.locator('.hero').waitFor(); assert.deepEqual(await faint(), [], `${mode} ${t}`); assert.equal(await p.locator('meta[name=theme-color]').first().getAttribute('content'), await p.locator('.banner').evaluate((e) => getComputedStyle(e).backgroundColor)); }
+    await act('add'); await title().fill('Dune'); await act('d-more'); await p.waitForTimeout(300); for (const k of ['film', 'tv', 'book']) { await act('d-kind', k); await act('d-recommend'); await p.waitForTimeout(220); if (await p.locator('.toggle').getAttribute('aria-checked') === 'true') assert.notEqual(...await p.locator('.toggle i').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, '::after').backgroundColor])); await act('d-recommend'); assert.deepEqual(await faint(), [], `${mode} add ${k}`); await shot(`20-add-${k}-${mode}`, false); } await act('close-add');
+  }
+  await p.goto(url + '#options'); await act('theme', 'system'); });
 await step('has no pictures on any title', async () => { await p.setViewportSize({ width: 390, height: 844 }); for (const h of ['home', 'wishlist', 'recommend', 'year']) { await p.goto(url + '#' + h); await p.waitForTimeout(60); assert.equal(await p.locator('#view img, #view .cover, #view rect').count(), 0); } });
 await step('has no examples, and clears old ones but nothing else', async () => {
   await p.goto(url + '#options'); await act('confirm', 'all'); await act('delete-all'); await has('What did you last watch'); assert.equal(await p.getByText('example').count(), 0);

@@ -28,9 +28,9 @@ function current(items: Item[]): Safe | '' {
   const [first, ...rest] = [...items].sort((a, b) => b.updated - a.updated);
   if (!first) return '';
   return html`<section class="current" aria-label="In progress">
-    <div class="row lead-row"><a class="grow lead" href="#item-${first.id}"><b>${named(first)}</b><span>${progressText(first)}</span>${first.where && html`<span>${first.where}</span>`}</a>${stepButton(first, true)}</div>
-    ${bar(first)}
-    ${rest.slice(0, 6).map((i) => html`<div class="row"><a class="grow" href="#item-${i.id}"><b>${named(i)}</b><span>${progressText(i)}</span></a>${stepButton(i)}</div>`)}
+    <div class="block on-k k-${first.kind}"><div class="row lead-row"><a class="grow lead" href="#item-${first.id}"><b>${named(first)}</b><span>${progressText(first)}</span>${first.where && html`<span>${first.where}</span>`}</a>${stepButton(first, true)}</div>
+    ${bar(first)}</div>
+    ${rest.slice(0, 6).map((i) => html`<div class="row k-${i.kind}"><a class="grow" href="#item-${i.id}"><b>${named(i)}</b><span>${progressText(i)}</span></a>${stepButton(i)}</div>`)}
   </section>`;
 }
 
@@ -58,7 +58,7 @@ const inBrowserTab = (): boolean => (navigator as Navigator & { standalone?: boo
 export function home(): Safe {
   if (!S.items.length) {
     return html`<header class="top"><h1 class="brand">Recalled</h1><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></header>
-      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html`<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<button class="main wide" data-do="add">Add it</button><a class="text" href="#many">Add several at once</a></div>`;
+      <div class="welcome"><h2>What did you last watch or read?</h2>${inBrowserTab() && html`<p class="tip"><b>Using an iPhone or iPad? Install Recalled first.</b> Tap Share, then Add to Home Screen, and open it from there. Titles you add in this browser may not appear in the installed app.</p>`}<div class="picks">${KINDS.map((k) => html`<button class="on-k k-${k}" data-do="add" data-v="${k}" aria-label="Add a ${k === 'tv' ? 'TV show' : k}">${icon(k)}<span>${KIND_NAME[k]}</span></button>`)}</div><a class="text" href="#many">Add several at once</a></div>`;
   }
   const now = S.items.filter((i) => i.status === 'now' && (!S.kind || i.kind === S.kind));
   return html`<header class="top"><h1 class="brand">Recalled</h1><div><button class="ico" data-do="search" aria-label="${S.searching ? 'Close search' : 'Search'}" aria-expanded="${S.searching}">${icon(S.searching ? 'close' : 'search')}</button><a class="ico" href="#options" aria-label="Settings">${icon('options')}</a></div></header>
